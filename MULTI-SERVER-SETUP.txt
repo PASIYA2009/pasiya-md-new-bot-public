@@ -1,0 +1,58 @@
+PASIYA MD - TWO SERVER SETUP
+============================
+
+Deploy this SAME bot ZIP to both hosts. Both hosts must use the SAME Firebase
+Realtime Database URL, Firebase secret (if used), and FIREBASE_ROOT.
+
+SERVER 01 - HOSTLESS.CLOUD (owner / first priority)
+--------------------------------------------------
+SESSION_ID=bot-01
+SERVER_ID=hostless-01
+SERVER_PRIORITY=1
+RUN_MAIN_SESSION=true
+MAX_SESSIONS=6
+
+SERVER 02 - ALTARE (worker / second priority)
+--------------------------------------------
+SESSION_ID=bot-01
+SERVER_ID=altare-02
+SERVER_PRIORITY=2
+RUN_MAIN_SESSION=false
+PRIMARY_SERVER_ID=hostless-01
+MAX_SESSIONS=6
+
+Shared variables on BOTH servers
+--------------------------------
+OWNER_NUMBER=<owner WhatsApp number, international digits only>
+FIREBASE_DB_URL=<same Firebase Realtime Database URL>
+FIREBASE_SECRET=<same Firebase secret, if your database requires it>
+FIREBASE_ROOT=pasiya-md
+MASTER_ADMIN_PASSWORD=<same strong admin password>
+WEBPASS_SECRET=<same random secret, at least 16 characters; optional if MASTER_ADMIN_PASSWORD is strong>
+WEB_ORIGINS=<your Pair Web and Dashboard origins, comma-separated>
+
+IMPORTANT
+---------
+- Never use the same SERVER_ID on both hosts.
+- Keep WEBPASS_SECRET identical on both hosts. Each phone gets a stable, unique `.webpass`; requesting it again returns the same password.
+- Pair Web → My bot settings → WhatsApp online visibility defaults to Hidden. Users can select Everyone or Owner only. Owner only means presence is sent only in the owner's chat; WhatsApp itself controls what its privacy protocol exposes.
+- Keep RUN_MAIN_SESSION=true only on Hostless (Server 01).
+- Set RUN_MAIN_SESSION=false on Altare (Server 02). Altare waits for the
+  Hostless heartbeat to become stale, then can take over the main session.
+- Keep SERVER_PRIORITY=1 on Hostless and 2 on Altare. Future servers use
+  unique IDs and priorities 3, 4, etc.
+- MAX_SESSIONS is a per-server default. The Admin Dashboard can override each
+  server's limit independently.
+- Firebase compare-and-set leases protect every WhatsApp session. If a host
+  disappears, another server can restore its assigned sessions after the old
+  server heartbeat/lease expires (typically about 60-90 seconds). The lease
+  prevents a returning host from opening the same WhatsApp session twice.
+- Pair-code requests are assigned to the lowest-priority-number live server
+  with available capacity.
+- In BOTH Pair Web and Dashboard config.js, set PASIYA_API_BASES to an array
+  containing the Hostless API URL first and Altare API URL second. The frontend
+  remembers the last working server and automatically tries the other on outage.
+- Admin tokens are stored in Firebase, so Dashboard login survives API failover.
+- Pair-code requests use the shared Firebase server registry/jobs and select an
+  online server with capacity. QR login is local to the API server that starts it;
+  if that host fails during a QR attempt, request a fresh QR from the other host.

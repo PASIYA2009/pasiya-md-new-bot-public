@@ -1,0 +1,6 @@
+node_modules
+tmp
+.git
+.env
+*.log
+auth_info

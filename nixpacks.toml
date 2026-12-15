@@ -1,0 +1,6 @@
+# Only used if you switch the Railway builder back to Nixpacks. The default is the Dockerfile.
+[phases.setup]
+nixPkgs = ["...", "ffmpeg", "python3", "git"]
+
+[start]
+cmd = "node index.js"

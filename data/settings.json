@@ -1,0 +1,14 @@
+{
+  "mode": "public",
+  "replyMode": "number",
+  "buttonMode": false,
+  "fakeQuote": true,
+  "autoReact": true,
+  "autoTyping": false,
+  "statusSeen": true,
+  "statusReact": true,
+  "botName": "PASIYA MD",
+  "botLogo": "./media/pasiya-md.jpg",
+  "reaction": "✨",
+  "reactions": {}
+}
