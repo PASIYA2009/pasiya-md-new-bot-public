@@ -6,7 +6,20 @@
 <style>body{margin:0;height:480px;position:relative;overflow:hidden;font:bold 14px system-ui;color:#fff;background:#101827;user-select:none;touch-action:none}
 canvas{display:block;width:100%;height:480px}#hud{position:absolute;top:8px;left:8px;right:8px;background:#0009;padding:8px;border-radius:10px;text-align:center}
 button{position:absolute;border:0;border-radius:16px;font:bold 17px system-ui;color:#fff;touch-action:none}#brake,#gas{bottom:14px;width:100px;height:76px}#brake{left:14px;background:#c0392bdd}#gas{right:14px;background:#27ae60dd}
-#start{left:50%;top:150px;transform:translateX(-50%);padding:15px 28px;background:#ffc83d;color:#172033;white-space:nowrap}</style></head><body>
+#start{left:50%;top:150px;transform:translateX(-50%);padding:15px 28px;background:#ffc83d;color:#172033;white-space:nowrap}</style></head><body><script>
+// sounds are generated here (no audio files); the mute choice is remembered
+const SFX=(()=>{let ac,eng,eg,muted=localStorage.getItem('pasiya_mute')==='1';
+const btn=document.createElement('button');btn.style.cssText='position:absolute;top:48px;right:8px;width:40px;height:36px;padding:0;margin:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:18px;z-index:50';
+const icon=()=>btn.textContent=muted?'🔇':'🔊';icon();document.body.appendChild(btn);
+function ctx(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=ac||new A();if(ac.state==='suspended')ac.resume();return ac}
+function engine(f){if(!ac||(!eng&&!f))return;if(!eng){eng=ac.createOscillator();eg=ac.createGain();eng.type='sawtooth';eg.gain.value=0;eng.connect(eg);eg.connect(ac.destination);eng.start()}
+eg.gain.setTargetAtTime(f&&!muted?.035:0,ac.currentTime,.05);if(f)eng.frequency.setTargetAtTime(f,ac.currentTime,.05)}
+function play(f,d=.1,type='square',to=f,delay=0){if(muted||!ctx())return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}
+document.addEventListener('pointerdown',()=>ctx(),true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+btn.onclick=()=>{muted=!muted;localStorage.setItem('pasiya_mute',muted?'1':'0');icon();engine(0)};
+return{play,engine,coin(){play(988,.08);play(1319,.15,'square',1319,.07)},crash(){engine(0);play(220,.5,'sawtooth',40)}}})();
+</script>
 <canvas id="c"></canvas><div id="hud"></div><button id="start">▶ START</button><button id="brake">BRAKE</button><button id="gas">GAS</button>
 <script>
 const c=document.getElementById('c'),g=c.getContext('2d'),$=i=>document.getElementById(i),W=Math.max(280,document.body.clientWidth||360),H=480,R=14;
@@ -27,7 +40,7 @@ function step(h){let fx=0,fy=.3,t=0,touch=0;
  car.w*=1-(touch?.03:.008)*h;car.x+=car.vx*h;car.y+=car.vy*h;car.a+=car.w*h;car.spin+=car.vx*h/R;
  if(car.x<60){car.x=60;car.vx=0}
  const[hx,hy]=at(-6,-38);if(hy>ground(hx))end()}
-function end(){if(!run)return;run=false;over=true;best=Math.max(best,dist);localStorage.setItem('hillbest',best);$('start').textContent='💥 '+dist+'m · 🪙'+got+' · AGAIN';$('start').style.display='block'}
+function end(){if(!run)return;run=false;over=true;SFX.crash();best=Math.max(best,dist);localStorage.setItem('hillbest',best);$('start').textContent='💥 '+dist+'m · 🪙'+got+' · AGAIN';$('start').style.display='block'}
 function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function poly(p,col){g.fillStyle=col;g.beginPath();p.forEach((q,i)=>g[i?'lineTo':'moveTo'](...q));g.closePath();g.fill()}
 function draw(){const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#4aa8ee');sky.addColorStop(1,'#d9f3ff');g.fillStyle=sky;g.fillRect(0,0,W,H);circle(W-50,80,26,'#ffe066');
@@ -53,9 +66,9 @@ function draw(){const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#4
  g.restore();$('hud').textContent='🪙 '+got+'   📏 '+dist+'m   🏆 '+best+'m'}
 function loop(t){const f=Math.min((t-last)/16.67||0,2);last=t;
  if(run){for(let i=0;i<4&&run;i++)step(f/4);dist=Math.max(dist,Math.floor((car.x-100)/10));
-  for(const q of coins)if(!q.done&&[[0,0],[-28,16],[28,16],[0,-30]].some(([a,b])=>{const[x,y]=at(a,b);return Math.hypot(x-q.x,y-q.y)<30})){q.done=true;got+=10}
+  for(const q of coins)if(!q.done&&[[0,0],[-28,16],[28,16],[0,-30]].some(([a,b])=>{const[x,y]=at(a,b);return Math.hypot(x-q.x,y-q.y)<30})){q.done=true;got+=10;SFX.coin()}
   if(car.y>800)end()}
- cam=Math.max(0,car.x-W*.32);camY+=(car.y-310-camY)*.08;draw();requestAnimationFrame(loop)}
+ cam=Math.max(0,car.x-W*.32);camY+=(car.y-310-camY)*.08;SFX.engine(run?45+Math.abs(car.vx)*12+(keys.gas?30:0):0);draw();requestAnimationFrame(loop)}
 for(const k of['gas','brake']){const b=$(k);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false}
 onkeydown=e=>{if(e.key==='ArrowRight')keys.gas=true;if(e.key==='ArrowLeft')keys.brake=true};onkeyup=e=>{if(e.key==='ArrowRight')keys.gas=false;if(e.key==='ArrowLeft')keys.brake=false};
 $('start').onclick=reset;reset();run=false;$('start').style.display='block';requestAnimationFrame(loop);

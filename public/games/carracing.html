@@ -1,5 +1,25 @@
 <!doctype html><html><head><meta charset="utf-8"><script>try{localStorage.getItem('x')}catch(e){const m={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)}};Object.defineProperty(window,'localStorage',{value:m,configurable:true})}window.alert=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:8%;right:8%;top:40%;padding:16px;background:#000d;color:#fff;border-radius:12px;text-align:center;z-index:99';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};</script><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>PASIYA 3D Racing</title>
-<style>body{margin:0;padding:6px;background:#07101c;color:#fff;font:bold 15px system-ui;text-align:center;touch-action:manipulation;user-select:none}canvas{width:100%;max-width:360px;border-radius:14px;display:block;margin:6px auto}button{border:0;border-radius:12px;padding:14px 0;width:31%;font:bold 15px system-ui;background:#263c59;color:#fff;touch-action:none}#go{background:#43e49a;color:#062015}</style></head><body>
+<style>body{margin:0;padding:6px;background:#07101c;color:#fff;font:bold 15px system-ui;text-align:center;touch-action:manipulation;user-select:none}canvas{width:100%;max-width:360px;border-radius:14px;display:block;margin:6px auto}button{border:0;border-radius:12px;padding:14px 0;width:31%;font:bold 15px system-ui;background:#263c59;color:#fff;touch-action:none}#go{background:#43e49a;color:#062015}</style></head><body><script>
+// sounds are generated here (no audio files); the mute choice is remembered
+const SFX=(()=>{let ac,eng,eg,muted=localStorage.getItem('pasiya_mute')==='1';
+const btn=document.createElement('button');btn.style.cssText='position:absolute;top:34px;right:8px;width:40px;height:36px;padding:0;margin:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:18px;z-index:50';
+const icon=()=>btn.textContent=muted?'🔇':'🔊';icon();document.body.appendChild(btn);
+function ctx(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=ac||new A();if(ac.state==='suspended')ac.resume();return ac}
+function engine(f){if(!ac||(!eng&&!f))return;if(!eng){eng=ac.createOscillator();eg=ac.createGain();eng.type='sawtooth';eg.gain.value=0;eng.connect(eg);eg.connect(ac.destination);eng.start()}
+eg.gain.setTargetAtTime(f&&!muted?.035:0,ac.currentTime,.05);if(f)eng.frequency.setTargetAtTime(f,ac.currentTime,.05)}
+function play(f,d=.1,type='square',to=f,delay=0){if(muted||!ctx())return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}
+document.addEventListener('pointerdown',()=>ctx(),true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+btn.onclick=()=>{muted=!muted;localStorage.setItem('pasiya_mute',muted?'1':'0');icon();engine(0)};
+// filtered noise: used for the impact and for cars rushing past (pan: -1 left, 1 right)
+function noise(d,from,to,vol,pan=0,swell=.01){if(muted||!ctx())return;const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*d),ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+const src=ac.createBufferSource(),fl=ac.createBiquadFilter(),gn=ac.createGain();src.buffer=b;fl.type='lowpass';fl.frequency.setValueAtTime(from,t);fl.frequency.exponentialRampToValueAtTime(to,t+d);
+gn.gain.setValueAtTime(.001,t);gn.gain.exponentialRampToValueAtTime(vol,t+swell);gn.gain.exponentialRampToValueAtTime(.001,t+d);src.connect(fl);fl.connect(gn);
+if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;gn.connect(p);p.connect(ac.destination)}else gn.connect(ac.destination);src.start(t)}
+function pass(pan){noise(.7,2500,300,.3,pan,.3);play(190,.7,'sawtooth',90)}
+function hit(){engine(0);noise(.7,5000,150,.8);play(120,.4,'square',35);play(900,.15,'sawtooth',200,.05)}
+return{pass,hit,play,engine,coin(){play(988,.08);play(1319,.15,'square',1319,.07)},crash(){engine(0);play(220,.5,'sawtooth',40)}}})();
+</script>
 <div>🏎️ Score <span id="s">0</span> · Best <span id="b">0</span></div><canvas id="c" width="360" height="400"></canvas>
 <button id="l">⬅</button> <button id="go">▶ START</button> <button id="r">➡</button>
 <script>
@@ -36,11 +56,11 @@ function loop(t){
  const dt=Math.min((t-last)/1000||0,.05);last=t;
  if(run){const v=14+Math.min(score/15,14);score+=dt*10;off=(off-v*dt+500)%5;px+=(lane*2.1-px)*Math.min(1,dt*10);gap-=v*dt;
   if(gap<=0){gap=15;cars.push({l:Math.floor(Math.random()*3)-1,z:60,c:COL[Math.floor(Math.random()*3)]})}
-  cars.forEach(o=>o.z-=v*dt);cars=cars.filter(o=>o.z>3);
-  if(cars.some(o=>o.z<6.3&&o.z>3.2&&Math.abs(o.l*2.1-px)<1.35)){run=false;over=true;if(score>best){best=Math.floor(score);localStorage.setItem('pasiya_race_best',best);$('b').textContent=best}}
+  cars.forEach(o=>{o.z-=v*dt;const side=o.l*2.1-px;if(!o.passed&&o.z<10&&Math.abs(side)>=1.35){o.passed=true;SFX.pass(Math.sign(side)*.8)}});cars=cars.filter(o=>o.z>3);
+  if(cars.some(o=>o.z<6.3&&o.z>3.2&&Math.abs(o.l*2.1-px)<1.35)){run=false;over=true;SFX.hit();if(score>best){best=Math.floor(score);localStorage.setItem('pasiya_race_best',best);$('b').textContent=best}}
   $('s').textContent=Math.floor(score)}
- draw();requestAnimationFrame(loop)}
-const move=n=>lane=Math.max(-1,Math.min(1,lane+n));
+ SFX.engine(run?70+Math.min(score/4,70):0);draw();requestAnimationFrame(loop)}
+const move=n=>{if(run)SFX.play(500,.12,'sine',250);lane=Math.max(-1,Math.min(1,lane+n))};
 $('l').onpointerdown=()=>move(-1);$('r').onpointerdown=()=>move(1);
 $('go').onclick=()=>{lane=0;px=0;cars=[];score=0;gap=0;run=true};
 onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};

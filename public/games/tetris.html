@@ -8,7 +8,20 @@ h1{color:#70e8ff;margin:3px 0 12px}.stats{display:grid;grid-template-columns:rep
 button{border:0;border-radius:11px;padding:12px 14px;background:#2b4565;color:white;font-weight:800;font-size:16px;margin:4px;touch-action:none}
 button.primary{background:#39dda0;color:#062116}.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}.controls button{margin:0;padding:13px 2px}.actions{margin-top:8px}small{display:block;color:#9eb2cb;margin-top:10px}
 body{min-height:0;padding:4px}main{width:100%}.panel{padding:8px}h1{font-size:18px;margin:0 0 6px}#board{width:190px;box-shadow:0 0 18px #70e8ff55}small{display:none}
-</style></head><body><main><div class="panel"><h1>🧩 PASIYA TETRIS</h1><div class="stats"><div class="stat">SCORE<b id="score">0</b></div><div class="stat">BEST<b id="best">0</b></div><div class="stat">LEVEL<b id="level">1</b></div></div><canvas id="board" width="300" height="600"></canvas><div class="actions"><button class="primary" id="start">▶ START / RESTART</button><button id="pause">Ⅱ PAUSE</button></div><div class="controls"><button data-act="left">⬅</button><button data-act="rotate">↻ ROTATE</button><button data-act="right">➡</button><button data-act="down">⬇ DROP</button></div><small>Keyboard: ← → move · ↑ rotate · ↓ soft drop · Space hard drop · P pause</small></div></main>
+</style></head><body><script>
+// sounds are generated here (no audio files); the mute choice is remembered
+const SFX=(()=>{let ac,eng,eg,muted=localStorage.getItem('pasiya_mute')==='1';
+const btn=document.createElement('button');btn.style.cssText='position:absolute;top:8px;right:8px;width:40px;height:36px;padding:0;margin:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:18px;z-index:50';
+const icon=()=>btn.textContent=muted?'🔇':'🔊';icon();document.body.appendChild(btn);
+function ctx(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=ac||new A();if(ac.state==='suspended')ac.resume();return ac}
+function engine(f){if(!ac||(!eng&&!f))return;if(!eng){eng=ac.createOscillator();eg=ac.createGain();eng.type='sawtooth';eg.gain.value=0;eng.connect(eg);eg.connect(ac.destination);eng.start()}
+eg.gain.setTargetAtTime(f&&!muted?.035:0,ac.currentTime,.05);if(f)eng.frequency.setTargetAtTime(f,ac.currentTime,.05)}
+function play(f,d=.1,type='square',to=f,delay=0){if(muted||!ctx())return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}
+document.addEventListener('pointerdown',()=>ctx(),true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+btn.onclick=()=>{muted=!muted;localStorage.setItem('pasiya_mute',muted?'1':'0');icon();engine(0)};
+return{play,engine,coin(){play(988,.08);play(1319,.15,'square',1319,.07)},crash(){engine(0);play(220,.5,'sawtooth',40)}}})();
+</script><main><div class="panel"><h1>🧩 PASIYA TETRIS</h1><div class="stats"><div class="stat">SCORE<b id="score">0</b></div><div class="stat">BEST<b id="best">0</b></div><div class="stat">LEVEL<b id="level">1</b></div></div><canvas id="board" width="300" height="600"></canvas><div class="actions"><button class="primary" id="start">▶ START / RESTART</button><button id="pause">Ⅱ PAUSE</button></div><div class="controls"><button data-act="left">⬅</button><button data-act="rotate">↻ ROTATE</button><button data-act="right">➡</button><button data-act="down">⬇ DROP</button></div><small>Keyboard: ← → move · ↑ rotate · ↓ soft drop · Space hard drop · P pause</small></div></main>
 <script>
 (()=>{
 const canvas=document.getElementById('board'),ctx=canvas.getContext('2d');
@@ -28,14 +41,14 @@ document.getElementById('best').textContent=best;
 const clone=m=>m.map(r=>r.slice());
 function newPiece(){let s=SHAPES[Math.floor(Math.random()*SHAPES.length)];piece={m:clone(s.m),c:s.c,x:Math.floor((COLS-s.m[0].length)/2),y:0};if(collide(piece.m,piece.x,piece.y)){finish()}}
 function collide(m,ox,oy){for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++)if(m[y][x]){let px=ox+x,py=oy+y;if(px<0||px>=COLS||py>=ROWS||(py>=0&&grid[py][px]))return true}return false}
-function rotate(){let m=piece.m[0].map((_,i)=>piece.m.map(row=>row[i]).reverse());for(let dx of [0,-1,1,-2,2])if(!collide(m,piece.x+dx,piece.y)){piece.m=m;piece.x+=dx;break}}
-function lock(){piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v&&piece.y+y>=0)grid[piece.y+y][piece.x+x]=piece.c}));let cleared=0;for(let y=ROWS-1;y>=0;y--)if(grid[y].every(Boolean)){grid.splice(y,1);grid.unshift(Array(COLS).fill(0));cleared++;y++}
-if(cleared){lines+=cleared;score+=([0,100,300,500,800][cleared]||800)*level;level=1+Math.floor(lines/10);updateStats()}newPiece()}
+function rotate(){SFX.play(440,.07,"triangle",660);let m=piece.m[0].map((_,i)=>piece.m.map(row=>row[i]).reverse());for(let dx of [0,-1,1,-2,2])if(!collide(m,piece.x+dx,piece.y)){piece.m=m;piece.x+=dx;break}}
+function lock(){SFX.play(150,.09,"triangle",70);piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v&&piece.y+y>=0)grid[piece.y+y][piece.x+x]=piece.c}));let cleared=0;for(let y=ROWS-1;y>=0;y--)if(grid[y].every(Boolean)){grid.splice(y,1);grid.unshift(Array(COLS).fill(0));cleared++;y++}
+if(cleared){[523,659,784,1047].forEach((f,i)=>SFX.play(f,.12,"square",f,i*.08));lines+=cleared;score+=([0,100,300,500,800][cleared]||800)*level;level=1+Math.floor(lines/10);updateStats()}newPiece()}
 function updateStats(){document.getElementById('score').textContent=score;document.getElementById('level').textContent=level;if(score>best){best=score;localStorage.setItem('pasiya_tetris_best',best);document.getElementById('best').textContent=best}}
-function finish(){active=false;over=true;draw();setTimeout(()=>alert('Game Over! Score: '+score+' — press Start to play again.'),20)}
+function finish(){SFX.crash();active=false;over=true;draw();setTimeout(()=>alert('Game Over! Score: '+score+' — press Start to play again.'),20)}
 function drop(){if(!active||paused||over)return;if(!collide(piece.m,piece.x,piece.y+1)){piece.y++;score++;updateStats()}else lock();draw()}
 function hardDrop(){if(!active||paused||over)return;while(!collide(piece.m,piece.x,piece.y+1)){piece.y++;score+=2}lock();updateStats();draw()}
-function move(dx){if(active&&!paused&&!over&&!collide(piece.m,piece.x+dx,piece.y)){piece.x+=dx;draw()}}
+function move(dx){if(active&&!paused&&!over&&!collide(piece.m,piece.x+dx,piece.y)){piece.x+=dx;SFX.play(260,.04);draw()}}
 function draw(){ctx.fillStyle='#050b14';ctx.fillRect(0,0,300,600);ctx.strokeStyle='#14263b';ctx.lineWidth=1;for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){ctx.strokeRect(x*SZ,y*SZ,SZ,SZ);if(grid?.[y]?.[x])block(x,y,grid[y][x])}if(piece&&active){let gy=piece.y;while(!collide(piece.m,piece.x,gy+1))gy++;ctx.strokeStyle=piece.c;piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)ctx.strokeRect((piece.x+x)*SZ+3,(gy+y)*SZ+3,SZ-6,SZ-6)}))}if(piece)piece.m.forEach((r,y)=>r.forEach((v,x)=>{if(v)block(piece.x+x,piece.y+y,piece.c)}));if(!active){ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='bold 19px system-ui';ctx.fillText(over?'GAME OVER':'PRESS START',150,300)}}
 function block(x,y,color){const a=x*SZ+1,b=y*SZ+1,w=SZ-2;ctx.fillStyle=color;ctx.fillRect(a,b,w,w);
 const g=ctx.createLinearGradient(a,b,a+w,b+w);g.addColorStop(0,'#ffffff88');g.addColorStop(.5,'#ffffff00');g.addColorStop(1,'#00000077');ctx.fillStyle=g;ctx.fillRect(a,b,w,w);ctx.fillStyle=color;ctx.fillRect(a+5,b+5,w-10,w-10)}
