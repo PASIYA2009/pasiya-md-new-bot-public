@@ -2,6 +2,7 @@
 <style>body{margin:0;padding:6px;background:#141b2b;color:#fff;font:bold 14px system-ui;text-align:center;position:relative;user-select:none}
 #wrap{max-width:360px;margin:auto;position:relative}canvas{width:100%;display:block;touch-action:none;border-radius:16px}.bar{height:34px;line-height:34px;border-radius:10px;margin:3px 0;background:#232e47}
 .on{background:#1f7a52;box-shadow:0 0 10px #43e49a}#menu{position:absolute;inset:40px 0;background:#000c;border-radius:16px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px}
+#shoot{display:none;position:absolute;left:50%;bottom:8px;transform:translateX(-50%);border:0;border-radius:20px;padding:10px 22px;font:bold 15px system-ui;background:#ffc83d;color:#222;z-index:40}
 #menu button,#new{border:0;border-radius:12px;padding:11px;width:220px;font:bold 15px system-ui;background:#ffc83d;color:#222}#new{width:120px;padding:6px;background:#2d3b5c;color:#fff}#msg{height:20px;color:#ffd86b}</style></head><body><script>
 // sounds are generated here (no audio files); the mute choice is remembered
 const SFX=(()=>{let ac,eng,eg,muted=localStorage.getItem('pasiya_mute')==='1';
@@ -16,7 +17,7 @@ document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspe
 btn.onclick=()=>{muted=!muted;localStorage.setItem('pasiya_mute',muted?'1':'0');icon();engine(0)};
 return{play,engine,coin(){play(988,.08);play(1319,.15,'square',1319,.07)},crash(){engine(0);play(220,.5,'sawtooth',40)}}})();
 </script>
-<div id="wrap"><div class="bar" id="p1"></div><canvas id="c" width="720" height="720"></canvas><div class="bar" id="p0"></div><div id="msg"></div><button id="new">☰ Menu</button>
+<div id="wrap"><div class="bar" id="p1"></div><canvas id="c" width="720" height="720"></canvas><div class="bar" id="p0"></div><div id="msg"></div><button id="new">☰ Menu</button><button id="shoot">🔥 SHOOT</button>
 <div id="menu"><div id="title" style="font-size:22px">🎯 PASIYA CARROM</div><button data-m="1">🤖 AI – Easy</button><button data-m="2">🤖 AI – Medium</button><button data-m="3">🤖 AI – Hard</button><button data-m="0">👥 2 Players</button></div></div>
 <script>
 const c=document.getElementById('c'),g=c.getContext('2d'),$=i=>document.getElementById(i);g.scale(2,2);
@@ -30,7 +31,7 @@ let w=coins.filter(q=>q.k===0).length;for(const q of coins){if(w<9&&q.k===1){q.k
 turn=0;got=[0,0];qOwner=qPend=-1;newTurn()}
 const free=(x,y,r)=>coins.every(q=>q.out||Math.hypot(q.x-x,q.y-y)>q.r+r+.3);
 function place(x){x=Math.max(80,Math.min(280,x));for(let d=0;d<200;d+=3)for(const n of[x-d,x+d])if(n>=80&&n<=280&&free(n,BASE[turn],RS)){st.x=n;return}st.x=x}
-function newTurn(){st={x:180,y:BASE[turn],vx:0,vy:0,r:RS,m:2.4,k:3};place(180);state='aim';drag=null;hud();if(mode&&turn===1){state='think';setTimeout(ai,700)}}
+function newTurn(){st={x:180,y:BASE[turn],vx:0,vy:0,r:RS,m:2.4,k:3};place(180);state='aim';drag=null;$('shoot').style.display='none';hud();if(mode&&turn===1){state='think';setTimeout(ai,700)}}
 // one animation frame of physics; used by the game and by the AI's look-ahead
 function step(list,sink,sound){for(let s=0;s<8;s++){for(const a of list){if(a.out)continue;a.x+=a.vx/8;a.y+=a.vy/8;const v=Math.hypot(a.vx,a.vy),n=Math.max(0,v*.998-.0065);if(v){a.vx*=n/v;a.vy*=n/v}
  for(const[x,y]of POCKETS)if(Math.hypot(a.x-x,a.y-y)<16){a.out=true;a.vx=a.vy=0;sink(a)}if(a.out)continue;
@@ -77,11 +78,17 @@ function draw(){const w=g.createLinearGradient(0,0,360,360);w.addColorStop(0,'#8
   g.strokeStyle=l>65?'#e0213b':'#1f9d55';g.lineWidth=4;g.beginPath();g.arc(st.x,st.y,18+Math.min(l,90)/4,0,7);g.stroke()}}
  for(const q of[...coins,...(st?[st]:[])])if(!q.out){disc(q.x+2,q.y+2.5,q.r,'#0004');disc(q.x,q.y,q.r,...STYLE[q.k])}}
 const pos=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*360/r.width,y:(e.clientY-r.top)*360/r.height}};
-c.onpointerdown=e=>{if(state!=='aim')return;const p=pos(e),near=Math.hypot(p.x-st.x,p.y-st.y)<24;if(!near&&Math.abs(p.y-BASE[turn])>30)return;drag={...p,aim:near};if(!near)place(p.x);c.setPointerCapture(e.pointerId)};
-c.onpointermove=e=>{if(!drag||state!=='aim')return;Object.assign(drag,pos(e));if(!drag.aim)place(drag.x)};
-c.onpointerup=()=>{if(drag&&drag.aim&&state==='aim'){const dx=st.x-drag.x,dy=st.y-drag.y,l=Math.hypot(dx,dy);if(l>10)shoot(dx,dy,Math.min(l,90)/6)}drag=null};c.onpointercancel=()=>drag=null;
-for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>{mode=+b.dataset.m;$('menu').style.display='none';$('msg').textContent='Striker eka allala pitipassata adinna';setup()};
-$('new').onclick=()=>{state='menu';drag=null;$('title').textContent='🎯 PASIYA CARROM';$('menu').style.display='flex'};
+// Tap-to-aim, tap SHOOT to fire (no held drag): holding a finger down on the board can trigger WhatsApp's own long-press menu instead of the game.
+c.onpointerdown=e=>{if(state!=='aim')return;const p=pos(e),near=Math.hypot(p.x-st.x,p.y-st.y)<24;
+ if(!drag||!drag.aim){ // first tap: on the striker starts aiming, on the baseline repositions it
+  if(near){drag={x:st.x,y:st.y,aim:true};$('shoot').style.display='none'}
+  else if(Math.abs(p.y-BASE[turn])<=30)place(p.x);
+  return}
+ if(near){drag={x:st.x,y:st.y,aim:true};$('shoot').style.display='none';return} // tap the striker again to reset the aim
+ Object.assign(drag,p);const l=Math.hypot(st.x-drag.x,st.y-drag.y);$('shoot').style.display=l>10?'block':'none'};
+$('shoot').onclick=()=>{if(!drag||!drag.aim||state!=='aim')return;const dx=st.x-drag.x,dy=st.y-drag.y,l=Math.hypot(dx,dy);$('shoot').style.display='none';if(l>10)shoot(dx,dy,Math.min(l,90)/6);drag=null};
+for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>{mode=+b.dataset.m;$('menu').style.display='none';$('msg').textContent='Striker eka tap කරලා, aim එකට තව තැනක් tap කරලා, 🔥 SHOOT ගහන්න';setup()};
+$('new').onclick=()=>{state='menu';drag=null;$('shoot').style.display='none';$('title').textContent='🎯 PASIYA CARROM';$('menu').style.display='flex'};
 let prev=0,acc=0;
 function loop(t){acc=Math.min(acc+t-prev,50);prev=t;while(acc>=16.6){acc-=16.6;if(state==='move'){const all=[st,...coins];if(!step(all,sink,true))finish();else hud()}}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

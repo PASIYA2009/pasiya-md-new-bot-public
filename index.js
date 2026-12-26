@@ -2,6 +2,7 @@ import { config } from './config.js';
 import { startWebServer } from './lib/web.js';
 import { bootBot, flushAuth } from './lib/connection.js';
 import { loadSettings, loadSecrets } from './lib/settings.js';
+import { loadStickers } from './lib/premium-sticker.js';
 import { loadGroups } from './lib/groups.js';
 import { loadCookies } from './lib/cookies.js';
 import { flushStores } from './lib/store.js';
@@ -46,6 +47,7 @@ const BOOT_DELAY_MS = Number(process.env.BOOT_DELAY_MS ?? (process.env.RAILWAY_E
     await new Promise((r) => setTimeout(r, BOOT_DELAY_MS));
   }
   await loadSettings();
+  await loadStickers(config.sessionId);
   await loadSecrets();
   await loadGroups();
   await loadCookies();

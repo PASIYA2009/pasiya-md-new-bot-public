@@ -69,7 +69,8 @@ function loop(t){const f=Math.min((t-last)/16.67||0,2);last=t;
   for(const q of coins)if(!q.done&&[[0,0],[-28,16],[28,16],[0,-30]].some(([a,b])=>{const[x,y]=at(a,b);return Math.hypot(x-q.x,y-q.y)<30})){q.done=true;got+=10;SFX.coin()}
   if(car.y>800)end()}
  cam=Math.max(0,car.x-W*.32);camY+=(car.y-310-camY)*.08;SFX.engine(run?45+Math.abs(car.vx)*12+(keys.gas?30:0):0);draw();requestAnimationFrame(loop)}
-for(const k of['gas','brake']){const b=$(k);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false}
+// tap-to-toggle (not hold): holding a finger on a button for too long triggers WhatsApp's own long-press menu
+for(const k of['gas','brake']){const b=$(k);b.style.opacity='.55';b.onpointerdown=e=>{e.preventDefault();const o=k==='gas'?'brake':'gas';keys[k]=!keys[k];if(keys[k]){keys[o]=false;$(o).style.opacity='.55'}b.style.opacity=keys[k]?'1':'.55'}}
 onkeydown=e=>{if(e.key==='ArrowRight')keys.gas=true;if(e.key==='ArrowLeft')keys.brake=true};onkeyup=e=>{if(e.key==='ArrowRight')keys.gas=false;if(e.key==='ArrowLeft')keys.brake=false};
 $('start').onclick=reset;reset();run=false;$('start').style.display='block';requestAnimationFrame(loop);
 </script></body></html>
