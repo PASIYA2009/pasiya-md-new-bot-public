@@ -3,54 +3,60 @@
 <head>
 <meta charset="utf-8"><script>try{localStorage.getItem('x')}catch(e){const m={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)}};Object.defineProperty(window,'localStorage',{value:m,configurable:true})}window.alert=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:8%;right:8%;top:40%;padding:16px;background:#000d;color:#fff;border-radius:12px;text-align:center;z-index:99';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>PASIYA Hill Climb</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,Arial;overflow:hidden;touch-action:none}
-#game{display:block;width:100vw;height:100vh;background:linear-gradient(#72c8f5 0%,#c9edff 68%,#91c75b 68%,#477d36 100%)}
-.hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.pill{background:#101827cc;padding:8px 12px;border-radius:12px;font-weight:700;font-size:14px}
-#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#07101bbd}
-.panel{width:min(90vw,360px);background:#17243a;padding:24px;border-radius:20px;text-align:center;box-shadow:0 12px 40px #0008}
-h1{margin:0 0 8px;color:#ffd34e}p{color:#cbd5e1;font-size:14px;line-height:1.5}
-button{border:0;border-radius:13px;padding:13px 20px;background:#ffc83d;color:#172033;font-weight:900;font-size:16px}
-.controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none}
-.ctrl{pointer-events:auto;width:84px;height:70px;border-radius:18px;background:#142238cc;color:white;font-size:24px;border:2px solid #ffffff55;touch-action:none}
-small{opacity:.75}
-html,body{height:480px}body{position:relative}#game{width:100%;height:480px}.hud,.controls,#overlay{position:absolute}.hud{font-size:12px}.panel{padding:14px}
-</style>
-</head>
-<body>
-<canvas id="game"></canvas>
-<div class="hud"><div class="pill">🚙 PASIYA HILL CLIMB</div><div class="pill">🪙 <span id="coins">0</span> &nbsp; 📏 <span id="dist">0</span>m</div><div class="pill">🏆 <span id="best">0</span>m</div></div>
-<div class="controls"><button class="ctrl" id="brake">◀ BRAKE</button><button class="ctrl" id="gas">GAS ▶</button></div>
-<div id="overlay"><div class="panel"><h1>PASIYA HILL CLIMB</h1><p>Hill පාරේ drive කරලා coins එකතු කරන්න. Coin එකකට coins 10ක්! Fuel ඉවර වෙන්නේ නැහැ — Gas දිගටම පාවිච්චි කරන්න. Car එක පෙරළුණොත් game over!</p><p><b>Keyboard:</b> → / D = Gas · ← / A = Brake</p><button id="start">START GAME</button></div></div>
+<style>body{margin:0;height:480px;position:relative;overflow:hidden;font:bold 14px system-ui;color:#fff;background:#101827;user-select:none;touch-action:none}
+canvas{display:block;width:100%;height:480px}#hud{position:absolute;top:8px;left:8px;right:8px;background:#0009;padding:8px;border-radius:10px;text-align:center}
+button{position:absolute;border:0;border-radius:16px;font:bold 17px system-ui;color:#fff;touch-action:none}#brake,#gas{bottom:14px;width:100px;height:76px}#brake{left:14px;background:#c0392bdd}#gas{right:14px;background:#27ae60dd}
+#start{left:50%;top:150px;transform:translateX(-50%);padding:15px 28px;background:#ffc83d;color:#172033;white-space:nowrap}</style></head><body>
+<canvas id="c"></canvas><div id="hud"></div><button id="start">▶ START</button><button id="brake">BRAKE</button><button id="gas">GAS</button>
 <script>
-(()=>{
-const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay');
-let W,H,dpr,keys={gas:false,brake:false},running=false,dead=false;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=document.body.clientWidth||innerWidth;H=480;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
-let car,cam=0,coins=[],distance=0,coinCount=0,best=+(localStorage.hillbest||0),last=0;
-document.getElementById('best').textContent=best;
-function ground(x){return H*.72+Math.sin(x*.004)*38+Math.sin(x*.009+1.4)*19+Math.sin(x*.0018)*55}
-function reset(){car={x:100,y:ground(100)-25,vx:0,vy:0,a:0,av:0};cam=0;coins=[];for(let x=320;x<100000;x+=135)coins.push({x,y:ground(x)-75,taken:false});distance=0;coinCount=0;dead=false;running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop)}
-function drawGround(){ctx.beginPath();for(let sx=-30;sx<W+40;sx+=8)ctx.lineTo(sx,ground(sx+cam)-9);for(let sx=W+40;sx>=-30;sx-=8)ctx.lineTo(sx,ground(sx+cam)+2);ctx.fillStyle='#7c8794';ctx.fill();ctx.beginPath();ctx.moveTo(0,H);for(let sx=-30;sx<W+40;sx+=8){let wx=sx+cam;ctx.lineTo(sx,ground(wx))}ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle='#568d3b';ctx.fill();ctx.strokeStyle='#315d2b';ctx.lineWidth=5;ctx.stroke()}
-function drawCar(){if(!car)return;ctx.save();ctx.translate(car.x-cam,car.y);ctx.rotate(car.a);ctx.fillStyle='#8f2b22';ctx.fillRect(-27,-24,68,24);ctx.fillStyle='#a9781c';ctx.fillRect(-10,-40,34,19);ctx.fillStyle='#e84b3c';ctx.fillRect(-34,-18,68,24);ctx.fillStyle='#f7b733';ctx.fillRect(-17,-34,34,19);ctx.fillStyle='#bde8f7';ctx.fillRect(-12,-30,23,13);for(let x of [-22,23]){ctx.beginPath();ctx.arc(x,8,10,0,Math.PI*2);ctx.fillStyle='#20242c';ctx.fill();ctx.beginPath();ctx.arc(x,8,4,0,Math.PI*2);ctx.fillStyle='#cbd5e1';ctx.fill()}ctx.restore()}
-function draw(){ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#62bdf0');sky.addColorStop(.72,'#d5f1ff');sky.addColorStop(.73,'#9acb68');sky.addColorStop(1,'#477d36');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-ctx.fillStyle='#ffffff99';for(let i=0;i<5;i++){let x=((i*250-cam*.2)%(W+200)+W+200)%(W+200)-70;ctx.beginPath();ctx.arc(x,95+i%2*50,24,0,7);ctx.arc(x+25,90+i%2*50,30,0,7);ctx.arc(x+55,98+i%2*50,22,0,7);ctx.fill()}
-drawGround();for(const q of coins){if(!q.taken){let x=q.x-cam;if(x>-30&&x<W+30){ctx.beginPath();ctx.arc(x,q.y,10,0,7);ctx.fillStyle='#ffd43b';ctx.fill();ctx.strokeStyle='#b87908';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff2a8';ctx.fillRect(x-2,q.y-6,4,12)}}}drawCar()}
-function loop(t){if(!running)return;let dt=Math.min((t-last)/16.67,2);last=t;
-if(keys.gas)car.vx+=.16*dt;if(keys.brake)car.vx-=.11*dt;car.vx*=Math.pow(.995,dt);car.vx=Math.max(-2,Math.min(7.5,car.vx));
-let g=ground(car.x);let slope=(ground(car.x+8)-ground(car.x-8))/16;
-car.vy+=.42*dt;car.x+=car.vx*dt;car.y+=car.vy*dt;
-if(car.y+10>=g){car.y=g-10;car.vy=0;let target=Math.atan(slope);car.a+=(target-car.a)*.12*dt}
-else {car.a+=(keys.gas?.012:0)*dt-(keys.brake?.012:0)*dt;car.a+=car.av*dt}
-if(car.y>H+100||Math.abs(car.a)>2.3){end();return}
-cam=Math.max(0,car.x-W*.32);distance=Math.floor(car.x/10);for(const q of coins){if(!q.taken&&Math.hypot(car.x-q.x,car.y-q.y)<38){q.taken=true;coinCount+=10;document.getElementById('coins').textContent=coinCount}}
-document.getElementById('dist').textContent=distance;draw();requestAnimationFrame(loop)}
-function end(){running=false;dead=true;best=Math.max(best,distance);localStorage.hillbest=best;document.getElementById('best').textContent=best;overlay.style.display='grid';overlay.querySelector('h1').textContent='GAME OVER';overlay.querySelector('p').innerHTML='Distance: <b>'+distance+'m</b><br>Coins: <b>'+coinCount+'</b><br>Best: <b>'+best+'m</b>';document.getElementById('start').textContent='PLAY AGAIN'}
-function bind(id,k){let el=document.getElementById(id);for(let ev of ['pointerdown'])el.addEventListener(ev,e=>{e.preventDefault();keys[k]=true;el.setPointerCapture(e.pointerId)});for(let ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys[k]=false)}
-bind('gas','gas');bind('brake','brake');
-addEventListener('keydown',e=>{if(['ArrowRight','d','D'].includes(e.key)){keys.gas=true;e.preventDefault()}if(['ArrowLeft','a','A'].includes(e.key)){keys.brake=true;e.preventDefault()}});
-addEventListener('keyup',e=>{if(['ArrowRight','d','D'].includes(e.key))keys.gas=false;if(['ArrowLeft','a','A'].includes(e.key))keys.brake=false});
-document.getElementById('start').onclick=reset;draw();
-})();
+const c=document.getElementById('c'),g=c.getContext('2d'),$=i=>document.getElementById(i),W=Math.max(280,document.body.clientWidth||360),H=480,R=14;
+c.width=W*2;c.height=H*2;g.scale(2,2);
+let car,cam=0,camY=0,coins,got=0,dist=0,run=false,over=false,keys={},last=0,best=+(localStorage.getItem('hillbest')||0);
+const clamp=v=>Math.max(0,Math.min(1,v));
+// flat start, hills grow with distance, small bumps appear later
+function ground(x){const a=.25*clamp((x-200)/500)+.75*clamp((x-1200)/6000);return 340-a*(45*Math.sin(x*.006)+25*Math.sin(x*.013+1.4)+60*Math.sin(x*.0022))-clamp((x-3500)/4000)*6*Math.sin(x*.05)}
+function reset(){car={x:100,y:ground(100)-32,vx:0,vy:0,a:0,w:0,spin:0};coins=[];for(let x=380;x<60000;x+=110)coins.push({x,y:ground(x)-34});got=dist=cam=camY=0;run=true;over=false;$('start').style.display='none'}
+const at=(x,y)=>{const s=Math.sin(car.a),k=Math.cos(car.a);return[car.x+x*k-y*s,car.y+x*s+y*k]};
+function step(h){let fx=0,fy=.3,t=0,touch=0;
+ for(const lx of[-28,28]){const[px,py]=at(lx,16),s=Math.atan((ground(px+4)-ground(px-4))/8),nx=Math.sin(s),ny=-Math.cos(s),tx=Math.cos(s),ty=Math.sin(s),pen=(py+R-ground(px))*Math.cos(s);
+  if(pen<=0)continue;touch++;const rx=px-car.x,ry=py+R-car.y,vx=car.vx-car.w*ry,vy=car.vy+car.w*rx,vn=vx*nx+vy*ny,vt=vx*tx+vy*ty;
+  const N=Math.max(0,.055*pen-.2*vn);let F=-.004*vt;if(keys.gas&&vt<8)F+=.13;if(keys.brake&&vt>-3)F-=.14;
+  const X=nx*N+tx*F,Y=ny*N+ty*F;fx+=X;fy+=Y;t+=rx*Y-ry*X}
+ car.vx+=fx*h;car.vy+=fy*h;car.w+=t/1100*h;
+ if(!touch)car.w+=((keys.brake?.0022:0)-(keys.gas?.0022:0))*h;
+ car.w*=1-(touch?.03:.008)*h;car.x+=car.vx*h;car.y+=car.vy*h;car.a+=car.w*h;car.spin+=car.vx*h/R;
+ if(car.x<60){car.x=60;car.vx=0}
+ const[hx,hy]=at(-6,-38);if(hy>ground(hx))end()}
+function end(){if(!run)return;run=false;over=true;best=Math.max(best,dist);localStorage.setItem('hillbest',best);$('start').textContent='💥 '+dist+'m · 🪙'+got+' · AGAIN';$('start').style.display='block'}
+function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function poly(p,col){g.fillStyle=col;g.beginPath();p.forEach((q,i)=>g[i?'lineTo':'moveTo'](...q));g.closePath();g.fill()}
+function draw(){const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#4aa8ee');sky.addColorStop(1,'#d9f3ff');g.fillStyle=sky;g.fillRect(0,0,W,H);circle(W-50,80,26,'#ffe066');
+ for(const[p,y,col]of[[.15,250,'#8fb8d8'],[.35,300,'#6fae7a']]){const pts=[[0,H]];for(let x=0;x<=W+20;x+=20)pts.push([x,y-45*Math.abs(Math.sin((x+cam*p)*.009))-20*Math.sin((x+cam*p)*.021)]);pts.push([W+20,H]);poly(pts,col)}
+ g.save();g.translate(-cam,-camY);
+ const top=[];for(let x=cam-10;x<cam+W+20;x+=6)top.push([x,ground(x)]);
+ poly([[cam-10,camY+H],...top,[cam+W+20,camY+H]],'#8a5a2b');
+ for(let x=Math.floor(cam/47)*47;x<cam+W+47;x+=47)circle(x,ground(x)+30+x%5*9,4,'#6e451f');
+ g.strokeStyle='#4caf3a';g.lineWidth=12;g.lineJoin='round';g.beginPath();top.forEach((q,i)=>g[i?'lineTo':'moveTo'](q[0],q[1]+4));g.stroke();
+ for(const q of coins)if(!q.done&&q.x>cam-20&&q.x<cam+W+20){circle(q.x,q.y,11,'#c98a04');circle(q.x,q.y,8,'#ffd43b');g.fillStyle='#8a5d00';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('$',q.x,q.y+4)}
+ g.save();g.translate(car.x,car.y);g.rotate(car.a);
+ // driver
+ poly([[-14,-4],[-12,-26],[0,-26],[4,-4]],'#2563c9');circle(-6,-36,10,'#f1c27d');poly([[-17,-38],[-15,-47],[-6,-49],[3,-45],[6,-40],[12,-39],[12,-36],[-17,-36]],'#e53935');circle(-1,-35,1.6,'#222');
+ g.strokeStyle='#f1c27d';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(-6,-20);g.lineTo(12,-13);g.stroke();
+ g.strokeStyle='#222';g.lineWidth=3;g.beginPath();g.arc(16,-13,7,0,7);g.moveTo(-22,0);g.lineTo(-22,-48);g.lineTo(8,-48);g.lineTo(20,-10);g.stroke();
+ // jeep
+ poly([[-44,8],[-42,-12],[-18,-12],[-14,-4],[10,-4],[16,-12],[38,-9],[45,0],[44,10],[-42,12]],'#e8432e');
+ poly([[-40,-9],[-20,-9],[-17,-4],[-40,-4]],'#ff7a5c');circle(41,0,4,'#fff6a0');g.fillStyle='#fff';g.font='bold 9px system-ui';g.textAlign='center';g.fillText('PASIYA',-4,7);
+ g.restore();
+ for(const lx of[-28,28]){let[x,y]=at(lx,16);y=Math.min(y,ground(x)-R+2);const[ax,ay]=at(lx*.8,5);g.strokeStyle='#999';g.lineWidth=4;g.beginPath();g.moveTo(ax,ay);g.lineTo(x,y);g.stroke();
+  circle(x,y,R,'#1b1b1f');circle(x,y,7,'#cfd6e0');g.strokeStyle='#555';g.lineWidth=2;for(let i=0;i<3;i++){const q=car.spin+i*2.09;g.beginPath();g.moveTo(x,y);g.lineTo(x+7*Math.cos(q),y+7*Math.sin(q));g.stroke()}
+  if(keys.gas&&run&&y>ground(x)-R-1)for(let i=0;i<3;i++)circle(x-16-Math.random()*16,y+10-Math.random()*8,2+Math.random()*3,'#c9a87999')}
+ g.restore();$('hud').textContent='🪙 '+got+'   📏 '+dist+'m   🏆 '+best+'m'}
+function loop(t){const f=Math.min((t-last)/16.67||0,2);last=t;
+ if(run){for(let i=0;i<4&&run;i++)step(f/4);dist=Math.max(dist,Math.floor((car.x-100)/10));
+  for(const q of coins)if(!q.done&&[[0,0],[-28,16],[28,16],[0,-30]].some(([a,b])=>{const[x,y]=at(a,b);return Math.hypot(x-q.x,y-q.y)<30})){q.done=true;got+=10}
+  if(car.y>800)end()}
+ cam=Math.max(0,car.x-W*.32);camY+=(car.y-310-camY)*.08;draw();requestAnimationFrame(loop)}
+for(const k of['gas','brake']){const b=$(k);b.onpointerdown=e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false}
+onkeydown=e=>{if(e.key==='ArrowRight')keys.gas=true;if(e.key==='ArrowLeft')keys.brake=true};onkeyup=e=>{if(e.key==='ArrowRight')keys.gas=false;if(e.key==='ArrowLeft')keys.brake=false};
+$('start').onclick=reset;reset();run=false;$('start').style.display='block';requestAnimationFrame(loop);
 </script></body></html>
