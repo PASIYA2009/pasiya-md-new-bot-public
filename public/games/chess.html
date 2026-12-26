@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset="utf-8"><script>try{localStorage.getItem('x')}catch(e){const m={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)}};Object.defineProperty(window,'localStorage',{value:m,configurable:true})}window.alert=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:8%;right:8%;top:40%;padding:16px;background:#000d;color:#fff;border-radius:12px;text-align:center;z-index:99';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};</script><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>PASIYA Chess</title>
+<style>body{margin:0;padding:6px;background:#161512;color:#fff;font:bold 14px system-ui;text-align:center;position:relative;user-select:none;touch-action:manipulation}
+#wrap{max-width:360px;margin:auto;position:relative}#bd{display:grid;grid-template-columns:repeat(8,1fr);border:4px solid #5a3a22;border-radius:8px}
+#bd div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font:34px/1 serif;position:relative;background:#f0d9b5}#bd div.d{background:#b58863}
+#bd div.last{box-shadow:inset 0 0 0 40px #ffe0444d}#bd div.sel{background:#6fbf73}#bd div.chk{background:radial-gradient(#ff2d2d,#ff2d2d55)}
+#bd div.to::after{content:'';position:absolute;width:28%;height:28%;border-radius:50%;background:#1f6f3f99}#bd div.to.cap::after{width:88%;height:88%;background:none;border:3px solid #1f6f3fcc}
+.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 2px 3px #000}.k{color:#111;text-shadow:0 0 2px #fff8,0 2px 3px #0006}.flip{transform:rotate(180deg)}
+.bar{height:32px;line-height:32px;background:#2b2925;border-radius:8px;margin:3px 0;white-space:nowrap;overflow:hidden}.on{background:#3d6b35}
+button{border:0;border-radius:10px;padding:8px 16px;font:bold 14px system-ui;background:#45413a;color:#fff}#msg{height:22px;color:#ffd86b}
+.pop{position:absolute;inset:38px 0;background:#000d;border-radius:12px;display:none;flex-direction:column;justify-content:center;align-items:center;gap:10px}.pop button{width:200px;background:#81b64c;font-size:16px}</style></head><body><script>
+// sounds are generated here (no audio files); the mute choice is remembered
+const SFX=(()=>{let ac,eng,eg,muted=localStorage.getItem('pasiya_mute')==='1';
+const btn=document.createElement('button');btn.style.cssText='position:absolute;top:8px;right:8px;width:40px;height:36px;padding:0;margin:0;border:0;border-radius:10px;background:#000a;color:#fff;font-size:18px;z-index:50';
+const icon=()=>btn.textContent=muted?'🔇':'🔊';icon();document.body.appendChild(btn);
+function ctx(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=ac||new A();if(ac.state==='suspended')ac.resume();return ac}
+function engine(f){if(!ac||(!eng&&!f))return;if(!eng){eng=ac.createOscillator();eg=ac.createGain();eng.type='sawtooth';eg.gain.value=0;eng.connect(eg);eg.connect(ac.destination);eng.start()}
+eg.gain.setTargetAtTime(f&&!muted?.035:0,ac.currentTime,.05);if(f)eng.frequency.setTargetAtTime(f,ac.currentTime,.05)}
+function play(f,d=.1,type='square',to=f,delay=0){if(muted||!ctx())return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}
+document.addEventListener('pointerdown',()=>ctx(),true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+btn.onclick=()=>{muted=!muted;localStorage.setItem('pasiya_mute',muted?'1':'0');icon();engine(0)};
+return{play,engine,coin(){play(988,.08);play(1319,.15,'square',1319,.07)},crash(){engine(0);play(220,.5,'sawtooth',40)}}})();
+</script>
+<div id="wrap"><div class="bar" id="p1"></div><div id="bd"></div><div class="bar" id="p0"></div><div id="msg"></div><button id="undo">↩ Undo</button> <button id="new">☰ Menu</button>
+<div class="pop" id="menu" style="display:flex"><div id="title" style="font-size:22px">♞ PASIYA CHESS</div><button data-m="1">🤖 AI – Easy</button><button data-m="2">🤖 AI – Medium</button><button data-m="3">🤖 AI – Hard</button><button data-m="0">👥 2 Players</button></div>
+<div class="pop" id="promo"><button data-p="q">♛ Queen</button><button data-p="r">♜ Rook</button><button data-p="b">♝ Bishop</button><button data-p="n">♞ Knight</button></div></div>
+<script>
+// ── rules ── board: 64 chars (index 0 = a8), uppercase = white; t: 0 white, 1 black
+const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]],DG=[[1,1],[1,-1],[-1,1],[-1,-1]],ST=[[1,0],[-1,0],[0,1],[0,-1]],ALL=[...DG,...ST];
+const side=p=>p==='.'?-1:p<'a'?0:1,on=(x,y)=>x>=0&&x<8&&y>=0&&y<8;
+const start=()=>({b:[...'rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR'],t:0,c:'KQkq',ep:-1,half:0});
+function attacked(b,sq,by){const x=sq%8,y=sq>>3,is=(dx,dy,set)=>{const X=x+dx,Y=y+dy;if(!on(X,Y))return false;const p=b[Y*8+X];return side(p)===by&&set.includes(p.toLowerCase())};
+ const py=by?-1:1;if(is(-1,py,'p')||is(1,py,'p'))return true;if(KN.some(([a,c])=>is(a,c,'n'))||ALL.some(([a,c])=>is(a,c,'k')))return true;
+ for(const[dirs,set]of[[DG,'bq'],[ST,'rq']])for(const[a,c]of dirs)for(let i=1;i<8;i++){const X=x+a*i,Y=y+c*i;if(!on(X,Y))break;const p=b[Y*8+X];if(p==='.')continue;if(side(p)===by&&set.includes(p.toLowerCase()))return true;break}
+ return false}
+const inCheck=(s,t)=>attacked(s.b,s.b.indexOf(t?'k':'K'),1-t);
+function pseudo(s){const m=[],{b,t}=s;for(let f=0;f<64;f++){const p=b[f];if(side(p)!==t)continue;const x=f%8,y=f>>3,k=p.toLowerCase();
+ const add=(to,extra)=>m.push({f,to,...extra});
+ if(k==='p'){const d=t?1:-1,pa=(to,extra)=>{if((to>>3)===(t?7:0))for(const pr of'qrbn')add(to,{pr});else add(to,extra)};
+  if(b[f+8*d]==='.'){pa(f+8*d);if(y===(t?1:6)&&b[f+16*d]==='.')add(f+16*d,{dbl:true})}
+  for(const a of[-1,1])if(on(x+a,y+d)){const to=(y+d)*8+x+a;if(side(b[to])===1-t)pa(to);else if(to===s.ep)add(to,{ep:true})}}
+ else{const dirs=k==='n'?KN:k==='b'?DG:k==='r'?ST:ALL,slide='bqr'.includes(k);
+  for(const[a,c]of dirs)for(let i=1;i<(slide?8:2);i++){const X=x+a*i,Y=y+c*i;if(!on(X,Y))break;const to=Y*8+X;if(side(b[to])===t)break;add(to);if(b[to]!=='.')break}
+  if(k==='k'){const r=t?0:56,R=t?'r':'R';if(f===r+4&&!attacked(b,f,1-t)){
+    if(s.c.includes(t?'k':'K')&&b[r+7]===R&&b[r+5]==='.'&&b[r+6]==='.'&&!attacked(b,r+5,1-t))add(r+6,{castle:[r+7,r+5]});
+    if(s.c.includes(t?'q':'Q')&&b[r]===R&&b[r+1]==='.'&&b[r+2]==='.'&&b[r+3]==='.'&&!attacked(b,r+3,1-t))add(r+2,{castle:[r,r+3]})}}}}
+ return m}
+function apply(s,m){const b=s.b.slice(),p=b[m.f],cap=m.ep?b[m.to+(s.t?-8:8)]:b[m.to];b[m.to]=m.pr?(s.t?m.pr:m.pr.toUpperCase()):p;b[m.f]='.';if(m.ep)b[m.to+(s.t?-8:8)]='.';if(m.castle){b[m.castle[1]]=b[m.castle[0]];b[m.castle[0]]='.'}
+ let c=s.c;for(const[sq,l]of[[60,'KQ'],[4,'kq'],[63,'K'],[56,'Q'],[7,'k'],[0,'q']])if(m.f===sq||m.to===sq)for(const ch of l)c=c.replace(ch,'');
+ return{b,t:1-s.t,c,ep:m.dbl?(m.f+m.to)/2:-1,half:p.toLowerCase()==='p'||cap!=='.'?0:s.half+1,cap}}
+const legal=s=>pseudo(s).filter(m=>!inCheck(apply(s,m),s.t));
+// ── AI: alpha-beta search, captures searched to the end ──
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function score(s){let v=0;for(let i=0;i<64;i++){const p=s.b[i];if(p==='.')continue;const k=p.toLowerCase(),t=side(p),x=i%8,y=i>>3,mid=7-Math.abs(x-3.5)-Math.abs(y-3.5);
+ let w=V[k]+(k==='n'||k==='b'?mid*7:k==='p'?(t?y-1:6-y)*8+mid*2:k==='q'?mid*2:k==='k'?-mid*6:0);v+=t===s.t?w:-w}return v}
+const order=(s,ms)=>ms.map(m=>[m,(s.b[m.to]!=='.'?10*V[s.b[m.to].toLowerCase()]-V[s.b[m.f].toLowerCase()]/10+1000:0)+(m.pr==='q'?900:0)]).sort((a,b)=>b[1]-a[1]).map(a=>a[0]);
+let deadline=0;
+function search(s,d,a,b){const q=d<=0;if(q){const v=score(s);if(v>=b||d<-4||Date.now()>deadline)return v;a=Math.max(a,v)}
+ let ms=pseudo(s);if(q)ms=ms.filter(m=>s.b[m.to]!=='.'||m.pr);let any=false;
+ for(const m of order(s,ms)){const n=apply(s,m);if(inCheck(n,s.t))continue;any=true;const v=-search(n,d-1,-b,-a);if(v>=b)return v;if(v>a)a=v}
+ if(!any&&!q)return inCheck(s,s.t)?-99999-d:0;return a}
+function think(s,level){deadline=Date.now()+4000;let best,bv=-1e9;for(const m of order(s,legal(s).sort(()=>Math.random()-.5))){const n=apply(s,m);
+ let v=-search(n,level-1,-1e9,level>1?-bv:1e9);if(level===1)v+=Math.random()*160;
+ // do not walk back into positions already played
+ if(seen[key(n)])v-=60;if(v>bv){bv=v;best=m}}return best}
+// ── game ──
+const G={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},$=i=>document.getElementById(i),glyph=p=>G[p.toLowerCase()]+'\uFE0E';
+let S=start(),mode=1,sel=-1,last=null,hist=[],seen={},over=true,busy=false,taken=['',''],pending=null,game=0;
+const key=s=>s.b.join('')+s.t+s.c+s.ep;
+const cells=Array.from({length:64},(_,i)=>{const d=document.createElement('div');d.onclick=()=>tap(i);$('bd').appendChild(d);return d});
+function draw(){const ms=sel>=0?legal(S).filter(m=>m.f===sel):[],chk=inCheck(S,S.t)?S.b.indexOf(S.t?'k':'K'):-1;
+ cells.forEach((d,i)=>{const p=S.b[i],m=ms.find(m=>m.to===i);d.className=((i%8+(i>>3))%2?'d':'')+(last&&(last.f===i||last.to===i)?' last':'')+(sel===i?' sel':'')+(chk===i?' chk':'')+(m?' to'+(p!=='.'||m.ep?' cap':''):'');
+  d.innerHTML=p==='.'?'':'<span class="'+(side(p)?'k':'w')+(!mode&&side(p)?' flip':'')+'">'+glyph(p)+'</span>'});
+ for(const t of[0,1]){const e=$('p'+t);e.textContent=(mode?(t?'🤖 AI':'😎 Oya'):(t?'⚫ Black':'⚪ White'))+'  '+taken[t];e.className='bar'+(S.t===t&&!over?' on':'')+(!mode&&t?' flip':'')}}
+function end(title){over=true;$('title').textContent=title;setTimeout(()=>{$('menu').style.display='flex'},1800);$('msg').textContent=title;[523,659,784,1047].forEach((f,i)=>SFX.play(f,.2,'triangle',f,i*.12))}
+function move(m){hist.push({S,last,taken:[...taken],k:null});const n=apply(S,m);if(n.cap!=='.')taken[S.t]+=glyph(n.cap);SFX.play(n.cap!=='.'?180:420,.09,'triangle',n.cap!=='.'?60:200);
+ S=n;last=m;sel=-1;const k=key(S);hist[hist.length-1].k=k;seen[k]=(seen[k]||0)+1;const chk=inCheck(S,S.t),none=!legal(S).length;
+ const rest=S.b.filter(p=>p!=='.'&&p.toLowerCase()!=='k');$('msg').textContent=chk?'⚠️ Check!':'';if(chk)SFX.play(880,.18,'square',660,.1);
+ if(none)end(chk?'🏆 Checkmate! '+(mode?(S.t?'Oya dinuwa!':'AI dinuwa!'):(S.t?'White':'Black')+' wins'):'🤝 Stalemate – Draw');
+ else if(seen[k]>=3||S.half>=100||!rest.length||(rest.length===1&&'bn'.includes(rest[0].toLowerCase())))end('🤝 Draw');
+ draw();if(!over&&mode&&S.t===1){busy=true;const g=game;$('msg').textContent+=' 🤔 AI hithanawa...';setTimeout(()=>{if(g!==game)return;busy=false;$('msg').textContent='';move(think(S,mode))},350)}}
+function tap(i){if(over||busy)return;const ms=legal(S).filter(m=>m.f===sel&&m.to===i);
+ if(ms.length>1){pending=ms;$('promo').style.display='flex';return}if(ms.length){move(ms[0]);return}sel=side(S.b[i])===S.t&&sel!==i?i:-1;draw()}
+for(const b of document.querySelectorAll('[data-p]'))b.onclick=()=>{$('promo').style.display='none';move(pending.find(m=>m.pr===b.dataset.p))};
+for(const b of document.querySelectorAll('[data-m]'))b.onclick=()=>{game++;mode=+b.dataset.m;S=start();sel=-1;last=null;hist=[];seen={};seen[key(S)]=1;taken=['',''];over=busy=false;$('menu').style.display='none';$('msg').textContent='';draw()};
+$('new').onclick=()=>{$('promo').style.display='none';$('menu').style.display='flex'};
+// against the AI one Undo takes back both its move and yours
+$('undo').onclick=()=>{if(busy||!hist.length||$('promo').style.display==='flex')return;let h;do{h=hist.pop();seen[h.k]--;S=h.S;last=h.last;taken=h.taken}while(mode&&S.t===1&&hist.length);over=false;sel=-1;$('msg').textContent='';draw()};
+draw();
+</script></body></html>
