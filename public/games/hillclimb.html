@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><script>try{localStorage.getItem('x')}catch(e){const m={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)}};Object.defineProperty(window,'localStorage',{value:m,configurable:true})}window.alert=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:8%;right:8%;top:40%;padding:16px;background:#000d;color:#fff;border-radius:12px;text-align:center;z-index:99';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PASIYA Hill Climb</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,Arial;overflow:hidden;touch-action:none}
+#game{display:block;width:100vw;height:100vh;background:linear-gradient(#72c8f5 0%,#c9edff 68%,#91c75b 68%,#477d36 100%)}
+.hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#101827cc;padding:8px 12px;border-radius:12px;font-weight:700;font-size:14px}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#07101bbd}
+.panel{width:min(90vw,360px);background:#17243a;padding:24px;border-radius:20px;text-align:center;box-shadow:0 12px 40px #0008}
+h1{margin:0 0 8px;color:#ffd34e}p{color:#cbd5e1;font-size:14px;line-height:1.5}
+button{border:0;border-radius:13px;padding:13px 20px;background:#ffc83d;color:#172033;font-weight:900;font-size:16px}
+.controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none}
+.ctrl{pointer-events:auto;width:84px;height:70px;border-radius:18px;background:#142238cc;color:white;font-size:24px;border:2px solid #ffffff55;touch-action:none}
+small{opacity:.75}
+html,body{height:480px}body{position:relative}#game{width:100%;height:480px}.hud,.controls,#overlay{position:absolute}.hud{font-size:12px}.panel{padding:14px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div class="pill">🚙 PASIYA HILL CLIMB</div><div class="pill">🪙 <span id="coins">0</span> &nbsp; 📏 <span id="dist">0</span>m</div><div class="pill">🏆 <span id="best">0</span>m</div></div>
+<div class="controls"><button class="ctrl" id="brake">◀ BRAKE</button><button class="ctrl" id="gas">GAS ▶</button></div>
+<div id="overlay"><div class="panel"><h1>PASIYA HILL CLIMB</h1><p>Hill පාරේ drive කරලා coins එකතු කරන්න. Coin එකකට coins 10ක්! Fuel ඉවර වෙන්නේ නැහැ — Gas දිගටම පාවිච්චි කරන්න. Car එක පෙරළුණොත් game over!</p><p><b>Keyboard:</b> → / D = Gas · ← / A = Brake</p><button id="start">START GAME</button></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay');
+let W,H,dpr,keys={gas:false,brake:false},running=false,dead=false;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=document.body.clientWidth||innerWidth;H=480;c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+let car,cam=0,coins=[],distance=0,coinCount=0,best=+(localStorage.hillbest||0),last=0;
+document.getElementById('best').textContent=best;
+function ground(x){return H*.72+Math.sin(x*.004)*38+Math.sin(x*.009+1.4)*19+Math.sin(x*.0018)*55}
+function reset(){car={x:100,y:ground(100)-25,vx:0,vy:0,a:0,av:0};cam=0;coins=[];for(let x=320;x<100000;x+=135)coins.push({x,y:ground(x)-75,taken:false});distance=0;coinCount=0;dead=false;running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function drawGround(){ctx.beginPath();for(let sx=-30;sx<W+40;sx+=8)ctx.lineTo(sx,ground(sx+cam)-9);for(let sx=W+40;sx>=-30;sx-=8)ctx.lineTo(sx,ground(sx+cam)+2);ctx.fillStyle='#7c8794';ctx.fill();ctx.beginPath();ctx.moveTo(0,H);for(let sx=-30;sx<W+40;sx+=8){let wx=sx+cam;ctx.lineTo(sx,ground(wx))}ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle='#568d3b';ctx.fill();ctx.strokeStyle='#315d2b';ctx.lineWidth=5;ctx.stroke()}
+function drawCar(){if(!car)return;ctx.save();ctx.translate(car.x-cam,car.y);ctx.rotate(car.a);ctx.fillStyle='#8f2b22';ctx.fillRect(-27,-24,68,24);ctx.fillStyle='#a9781c';ctx.fillRect(-10,-40,34,19);ctx.fillStyle='#e84b3c';ctx.fillRect(-34,-18,68,24);ctx.fillStyle='#f7b733';ctx.fillRect(-17,-34,34,19);ctx.fillStyle='#bde8f7';ctx.fillRect(-12,-30,23,13);for(let x of [-22,23]){ctx.beginPath();ctx.arc(x,8,10,0,Math.PI*2);ctx.fillStyle='#20242c';ctx.fill();ctx.beginPath();ctx.arc(x,8,4,0,Math.PI*2);ctx.fillStyle='#cbd5e1';ctx.fill()}ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#62bdf0');sky.addColorStop(.72,'#d5f1ff');sky.addColorStop(.73,'#9acb68');sky.addColorStop(1,'#477d36');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#ffffff99';for(let i=0;i<5;i++){let x=((i*250-cam*.2)%(W+200)+W+200)%(W+200)-70;ctx.beginPath();ctx.arc(x,95+i%2*50,24,0,7);ctx.arc(x+25,90+i%2*50,30,0,7);ctx.arc(x+55,98+i%2*50,22,0,7);ctx.fill()}
+drawGround();for(const q of coins){if(!q.taken){let x=q.x-cam;if(x>-30&&x<W+30){ctx.beginPath();ctx.arc(x,q.y,10,0,7);ctx.fillStyle='#ffd43b';ctx.fill();ctx.strokeStyle='#b87908';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff2a8';ctx.fillRect(x-2,q.y-6,4,12)}}}drawCar()}
+function loop(t){if(!running)return;let dt=Math.min((t-last)/16.67,2);last=t;
+if(keys.gas)car.vx+=.16*dt;if(keys.brake)car.vx-=.11*dt;car.vx*=Math.pow(.995,dt);car.vx=Math.max(-2,Math.min(7.5,car.vx));
+let g=ground(car.x);let slope=(ground(car.x+8)-ground(car.x-8))/16;
+car.vy+=.42*dt;car.x+=car.vx*dt;car.y+=car.vy*dt;
+if(car.y+10>=g){car.y=g-10;car.vy=0;let target=Math.atan(slope);car.a+=(target-car.a)*.12*dt}
+else {car.a+=(keys.gas?.012:0)*dt-(keys.brake?.012:0)*dt;car.a+=car.av*dt}
+if(car.y>H+100||Math.abs(car.a)>2.3){end();return}
+cam=Math.max(0,car.x-W*.32);distance=Math.floor(car.x/10);for(const q of coins){if(!q.taken&&Math.hypot(car.x-q.x,car.y-q.y)<38){q.taken=true;coinCount+=10;document.getElementById('coins').textContent=coinCount}}
+document.getElementById('dist').textContent=distance;draw();requestAnimationFrame(loop)}
+function end(){running=false;dead=true;best=Math.max(best,distance);localStorage.hillbest=best;document.getElementById('best').textContent=best;overlay.style.display='grid';overlay.querySelector('h1').textContent='GAME OVER';overlay.querySelector('p').innerHTML='Distance: <b>'+distance+'m</b><br>Coins: <b>'+coinCount+'</b><br>Best: <b>'+best+'m</b>';document.getElementById('start').textContent='PLAY AGAIN'}
+function bind(id,k){let el=document.getElementById(id);for(let ev of ['pointerdown'])el.addEventListener(ev,e=>{e.preventDefault();keys[k]=true;el.setPointerCapture(e.pointerId)});for(let ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys[k]=false)}
+bind('gas','gas');bind('brake','brake');
+addEventListener('keydown',e=>{if(['ArrowRight','d','D'].includes(e.key)){keys.gas=true;e.preventDefault()}if(['ArrowLeft','a','A'].includes(e.key)){keys.brake=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(['ArrowRight','d','D'].includes(e.key))keys.gas=false;if(['ArrowLeft','a','A'].includes(e.key))keys.brake=false});
+document.getElementById('start').onclick=reset;draw();
+})();
+</script></body></html>

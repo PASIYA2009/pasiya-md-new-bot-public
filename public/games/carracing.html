@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><script>try{localStorage.getItem('x')}catch(e){const m={getItem:k=>m[k]??null,setItem:(k,v)=>{m[k]=String(v)}};Object.defineProperty(window,'localStorage',{value:m,configurable:true})}window.alert=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:8%;right:8%;top:40%;padding:16px;background:#000d;color:#fff;border-radius:12px;text-align:center;z-index:99';document.body.appendChild(d);setTimeout(()=>d.remove(),2500)};</script><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>PASIYA 3D Racing</title>
+<style>body{margin:0;padding:6px;background:#07101c;color:#fff;font:bold 15px system-ui;text-align:center;touch-action:manipulation;user-select:none}canvas{width:100%;max-width:360px;border-radius:14px;display:block;margin:6px auto}button{border:0;border-radius:12px;padding:14px 0;width:31%;font:bold 15px system-ui;background:#263c59;color:#fff;touch-action:none}#go{background:#43e49a;color:#062015}</style></head><body>
+<div>🏎️ Score <span id="s">0</span> · Best <span id="b">0</span></div><canvas id="c" width="360" height="400"></canvas>
+<button id="l">⬅</button> <button id="go">▶ START</button> <button id="r">➡</button>
+<script>
+const g=document.getElementById('c').getContext('2d'),$=id=>document.getElementById(id);
+let lane=0,px=0,cars=[],score=0,run=false,over=false,last=0,gap=0,off=0,best=+(localStorage.getItem('pasiya_race_best')||0);$('b').textContent=best;
+// 3D point (x side, y height, z distance) -> screen
+const P=(x,y,z)=>[180+x*300/z,130+(3.2-y)*300/z];
+function poly(pts,c){g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));g.closePath();g.fillStyle=c;g.fill()}
+const flat=(x1,x2,z1,z2,c)=>poly([P(x1,0,z1),P(x2,0,z1),P(x2,0,z2),P(x1,0,z2)],c);
+function box(x,y,z,w,h,d,front,side,top){
+ const a=x-w/2,b=x+w/2,z2=z+d;
+ if(a>0)poly([P(a,y,z),P(a,y+h,z),P(a,y+h,z2),P(a,y,z2)],side);
+ if(b<0)poly([P(b,y,z),P(b,y+h,z),P(b,y+h,z2),P(b,y,z2)],side);
+ poly([P(a,y+h,z),P(b,y+h,z),P(b,y+h,z2),P(a,y+h,z2)],top);
+ poly([P(a,y,z),P(b,y,z),P(b,y+h,z),P(a,y+h,z)],front)}
+function car(x,z,c){
+ for(const s of[-.62,.62])box(x+s,0,z,.3,.45,1.6,'#111','#222','#333');
+ box(x,.25,z,1.4,.5,1.8,c[0],c[1],c[2]);box(x,.75,z+.35,1,.45,.9,'#9bd8ef','#6aa9c4','#d5f3ff')}
+function draw(){
+ g.fillStyle='#73b9e8';g.fillRect(0,0,360,150);g.fillStyle='#28643a';g.fillRect(0,140,360,260);
+ flat(-3.2,3.2,3,90,'#2b313c');
+ for(const x of[-3.2,3.2])flat(x-.08,x+.08,3,90,'#eee');
+ for(let z=3+off;z<60;z+=5)for(const x of[-1.05,1.05])flat(x-.05,x+.05,z,z+2,'#fff');
+ [...cars].sort((a,b)=>b.z-a.z).forEach(o=>car(o.l*2.1,o.z,o.c));
+ car(px,4.6,['#12d98a','#0b8a58','#5cf0b5']);
+ if(!run){g.fillStyle='#000a';g.fillRect(0,160,360,60);g.fillStyle='#fff';g.font='bold 20px system-ui';g.textAlign='center';g.fillText(over?'CRASH! Score '+Math.floor(score):'Press START',180,197)}}
+const COL=[['#ff4545','#a82a2a','#ff8080'],['#ffc247','#b5842a','#ffdb8c'],['#4e8cff','#2f5aa8','#8cb4ff']];
+function loop(t){
+ const dt=Math.min((t-last)/1000||0,.05);last=t;
+ if(run){const v=14+Math.min(score/15,14);score+=dt*10;off=(off-v*dt+500)%5;px+=(lane*2.1-px)*Math.min(1,dt*10);gap-=v*dt;
+  if(gap<=0){gap=15;cars.push({l:Math.floor(Math.random()*3)-1,z:60,c:COL[Math.floor(Math.random()*3)]})}
+  cars.forEach(o=>o.z-=v*dt);cars=cars.filter(o=>o.z>3);
+  if(cars.some(o=>o.z<6.3&&o.z>3.2&&Math.abs(o.l*2.1-px)<1.35)){run=false;over=true;if(score>best){best=Math.floor(score);localStorage.setItem('pasiya_race_best',best);$('b').textContent=best}}
+  $('s').textContent=Math.floor(score)}
+ draw();requestAnimationFrame(loop)}
+const move=n=>lane=Math.max(-1,Math.min(1,lane+n));
+$('l').onpointerdown=()=>move(-1);$('r').onpointerdown=()=>move(1);
+$('go').onclick=()=>{lane=0;px=0;cars=[];score=0;gap=0;run=true};
+onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};
+requestAnimationFrame(loop);
+</script></body></html>
