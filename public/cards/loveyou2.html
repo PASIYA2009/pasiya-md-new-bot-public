@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Love You</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:4px;font-family:system-ui,sans-serif;background:#1a0614;color:#fff;-webkit-tap-highlight-color:transparent}
+#box{position:relative;width:100%;max-width:520px;height:440px;margin:auto;overflow:hidden;border-radius:22px;background:radial-gradient(circle at 50% 35%,#5b1040,#1a0614 75%);user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.txt{position:absolute;left:0;right:0;top:232px;text-align:center;padding:0 14px;pointer-events:none}
+h1{margin:0;font-size:38px;line-height:1.15;font-weight:800;text-shadow:0 0 18px #ff2d75,0 2px 6px #0009;animation:pop 1.2s .3s both,beat 2s 1.5s infinite}
+#name{margin-top:10px;font:italic 700 30px Georgia,serif;word-break:break-word;color:#ffd1df;text-shadow:0 0 14px #ff2d75;animation:pop 1s 1s both}
+p{margin:10px 0 0;font-size:15px;animation:pop 1s 1.6s both}
+.hint{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:12px;opacity:.7;pointer-events:none}
+.by{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:1px;opacity:.6;pointer-events:none}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+</style></head><body>
+<div id="box"><canvas id="c"></canvas>
+<div class="txt"><h1>I LOVE YOU 💖</h1><div id="name"></div><p>මගේ හිතේ තියෙන්නේ ඔයා විතරයි 🌹</p></div>
+<div class="hint">👆 Tap karanna</div><div class="by">Powered by Pasidu Eshan</div></div>
+<script>
+let who=window.PNAME;
+if(who===undefined){try{who=new URLSearchParams(location.search).get('name')||''}catch(e){who=''}}
+document.getElementById('name').textContent=String(who).slice(0,30);
+const box=document.getElementById('box'),c=document.getElementById('c'),x=c.getContext('2d');
+let W=0,H=0;
+function size(){const r=window.devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0)}
+addEventListener('resize',size);size();
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function heart(px,py,s,col,a){x.save();x.translate(px,py);x.scale(s/32,s/32);x.globalAlpha=a;x.fillStyle=col;x.beginPath();x.moveTo(0,10);x.bezierCurveTo(-18,-6,-10,-22,0,-10);x.bezierCurveTo(10,-22,18,-6,0,10);x.fill();x.restore()}
+const cols=['#ff4d88','#ff85ad','#ffd1df','#ff2d55','#c77dff'];
+const float=Array.from({length:28},()=>({x:rnd(0,1),y:rnd(0,1),s:rnd(10,30),v:rnd(.0008,.003),p:rnd(0,7),col:cols[Math.random()*cols.length|0]}));
+let bits=[];
+function burst(px,py){for(let i=0;i<30;i++){const a=rnd(0,6.28),v=rnd(1,5);bits.push({x:px,y:py,dx:Math.cos(a)*v,dy:Math.sin(a)*v,l:1,s:rnd(8,20),col:cols[i%cols.length]})}}
+box.addEventListener('pointerdown',e=>{const r=box.getBoundingClientRect();burst(e.clientX-r.left,e.clientY-r.top)});
+let t=0;
+(function draw(){t+=.02;x.clearRect(0,0,W,H);
+for(const h of float){h.y-=h.v;if(h.y<-.08){h.y=1.08;h.x=rnd(0,1)}heart(h.x*W+Math.sin(t+h.p)*14,h.y*H,h.s,h.col,.55)}
+// big beating heart drawn with glowing dots
+const k=Math.min(W,520)/62*(1+.06*Math.sin(t*5)),show=Math.min(1,t/2.5);
+for(let i=0;i<150*show;i++){const a=i/150*6.283,hx=16*Math.sin(a)**3,hy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
+heart(W/2+hx*k,H*.26+hy*k,7+3*Math.sin(t*4+i/6),cols[i%3],.95)}
+bits=bits.filter(b=>b.l>0);for(const b of bits){b.x+=b.dx;b.y+=b.dy;b.dy+=.06;b.l-=.014;heart(b.x,b.y,b.s,b.col,Math.max(0,b.l))}
+requestAnimationFrame(draw)})();
+setTimeout(()=>burst(W/2,H*.26),900);
+</script></body></html>
