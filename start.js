@@ -1,17 +1,30 @@
-// Starts the bot with a memory (heap) ceiling of 300 MB per number.
-// All numbers on one server share one process, so the ceiling is MB_PER_NUMBER x MAX_SESSIONS,
-// and never more than 75% of the server's RAM (ffmpeg / yt-dlp need the rest).
+// Calculate the largest practical V8 heap from the actual server/container RAM.
+// Keep 25% free for Node.js external/native memory, Baileys, media buffers and the OS.
+// All linked WhatsApp sessions share this single Node.js process.
 import os from 'os';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 
-const perNumber = Number(process.env.MB_PER_NUMBER) || 300;
-const numbers = Number(process.env.MAX_SESSIONS) || 1000;
-const limit = process.constrainedMemory?.() || 0;                       // container limit, 0 = none
-const ramMb = Math.floor((limit > 0 ? Math.min(limit, os.totalmem()) : os.totalmem()) / 1048576);
-const heapMb = Math.max(300, Math.min(perNumber * numbers, Math.floor(ramMb * 0.75)));
+const cgroupLimit = process.constrainedMemory?.() || 0;
+const totalBytes = cgroupLimit > 0
+  ? Math.min(cgroupLimit, os.totalmem())
+  : os.totalmem();
+const ramMb = Math.max(256, Math.floor(totalBytes / 1048576));
 
-console.log(`🧠 Memory ceiling ${heapMb} MB (server RAM ${ramMb} MB, ${perNumber} MB x ${numbers} numbers)`);
-const child = spawn(process.execPath, [`--max-old-space-size=${heapMb}`, '--max-semi-space-size=4', fileURLToPath(new URL('./index.js', import.meta.url))], { stdio: 'inherit' });
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => child.kill(sig));
+// Use 75% of the detected RAM for V8 old-space; reserve the rest for non-heap use.
+// This is a practical maximum, not an unlimited heap.
+const reserveMb = Math.max(192, Math.ceil(ramMb * 0.25));
+const heapMb = Math.max(128, ramMb - reserveMb);
+
+console.log(`🧠 Memory ceiling ${heapMb} MB (server/container RAM ${ramMb} MB; ${reserveMb} MB reserved for external/native memory and system)`);
+
+const child = spawn(
+  process.execPath,
+  [`--max-old-space-size=${heapMb}`, '--max-semi-space-size=4', fileURLToPath(new URL('./index.js', import.meta.url))],
+  { stdio: 'inherit' }
+);
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => child.kill(sig));
+}
 child.on('exit', (code) => process.exit(code ?? 1));
