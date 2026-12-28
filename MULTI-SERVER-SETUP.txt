@@ -56,3 +56,17 @@ IMPORTANT
 - Pair-code requests use the shared Firebase server registry/jobs and select an
   online server with capacity. QR login is local to the API server that starts it;
   if that host fails during a QR attempt, request a fresh QR from the other host.
+
+
+SESSION MOVE + CAPACITY BALANCING
+---------------------------------
+- Deploy the same updated bot ZIP to EVERY server using the shared Firebase registry.
+- The Master Dashboard -> Bots tab now has a destination selector and "Move session".
+- Only linked secondary sessions can be moved; the owner MAIN session is excluded.
+- The source flushes auth keys, closes its WhatsApp socket, releases its exclusive
+  lease, and updates the registry. The destination then restores the same credentials.
+- If the source host is offline, the destination waits for its heartbeat and lease to
+  expire before attempting takeover. A brief WhatsApp reconnect is expected.
+- Pair allocation uses each server's maxSessions and priority. Lower SERVER_PRIORITY
+  values are filled first; set Hostless lower than larger fallback servers.
+- Set unique SERVER_ID values. All servers must share the same Firebase database.
