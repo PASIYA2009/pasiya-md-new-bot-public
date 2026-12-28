@@ -8,7 +8,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
-    NODE_OPTIONS="--max-old-space-size=300 --max-semi-space-size=4" \
+    NODE_OPTIONS="--max-semi-space-size=4" \
     MALLOC_ARENA_MAX=2
 
 WORKDIR /app
@@ -17,4 +17,4 @@ RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY . .
 EXPOSE 3000 26809
-CMD ["node", "index.js"]
+CMD ["node", "start.js"]

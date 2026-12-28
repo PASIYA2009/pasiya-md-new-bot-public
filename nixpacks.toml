@@ -3,4 +3,4 @@
 nixPkgs = ["...", "ffmpeg", "python3", "git"]
 
 [start]
-cmd = "node index.js"
+cmd = "node start.js"
