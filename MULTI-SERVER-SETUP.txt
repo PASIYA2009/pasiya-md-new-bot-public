@@ -4,22 +4,13 @@ PASIYA MD - TWO SERVER SETUP
 Deploy this SAME bot ZIP to both hosts. Both hosts must use the SAME Firebase
 Realtime Database URL, Firebase secret (if used), and FIREBASE_ROOT.
 
-SERVER 01 - HOSTLESS.CLOUD (owner / first priority)
---------------------------------------------------
-SESSION_ID=bot-01
-SERVER_ID=hostless-01
-SERVER_PRIORITY=1
-RUN_MAIN_SESSION=true
-MAX_SESSIONS=6
-
-SERVER 02 - ALTARE (worker / second priority)
---------------------------------------------
-SESSION_ID=bot-01
-SERVER_ID=altare-02
-SERVER_PRIORITY=2
-RUN_MAIN_SESSION=false
-PRIMARY_SERVER_ID=hostless-01
-MAX_SESSIONS=6
+SERVER CONFIGURATION
+--------------------
+Use a unique SERVER_ID for each deployment. Keep SESSION_ID identical across
+servers. Only the designated owner server should run RUN_MAIN_SESSION=true;
+worker servers use RUN_MAIN_SESSION=false and the owner's PRIMARY_SERVER_ID.
+Use SERVER_PRIORITY as the fallback default; Master Dashboard routing controls
+can override priority without redeploying.
 
 Shared variables on BOTH servers
 --------------------------------
@@ -36,11 +27,8 @@ IMPORTANT
 - Never use the same SERVER_ID on both hosts.
 - Keep WEBPASS_SECRET identical on both hosts. Each phone gets a stable, unique `.webpass`; requesting it again returns the same password.
 - Pair Web → My bot settings → WhatsApp online visibility defaults to Hidden. Users can select Everyone or Owner only. Owner only means presence is sent only in the owner's chat; WhatsApp itself controls what its privacy protocol exposes.
-- Keep RUN_MAIN_SESSION=true only on Hostless (Server 01).
-- Set RUN_MAIN_SESSION=false on Altare (Server 02). Altare waits for the
-  Hostless heartbeat to become stale, then can take over the main session.
-- Keep SERVER_PRIORITY=1 on Hostless and 2 on Altare. Future servers use
-  unique IDs and priorities 3, 4, etc.
+- Keep RUN_MAIN_SESSION=true only on the designated owner server; set it false
+  on workers. Configure PRIMARY_SERVER_ID to the owner server's SERVER_ID.
 - MAX_SESSIONS is a per-server default. The Admin Dashboard can override each
   server's limit independently.
 - Firebase compare-and-set leases protect every WhatsApp session. If a host
@@ -48,9 +36,9 @@ IMPORTANT
   server heartbeat/lease expires (typically about 60-90 seconds). The lease
   prevents a returning host from opening the same WhatsApp session twice.
 - Pair-code requests are assigned to the lowest-priority-number live server
-  with available capacity.
-- In BOTH Pair Web and Dashboard config.js, set PASIYA_API_BASES to an array
-  containing the Hostless API URL first and Altare API URL second. The frontend
+  with available capacity, unless the request explicitly supplies serverId.
+- In Pair Web and Dashboard config.js, set PASIYA_API_BASES to an array
+  containing reachable bot API URLs for the servers you want the frontend to use. The frontend
   remembers the last working server and automatically tries the other on outage.
 - Admin tokens are stored in Firebase, so Dashboard login survives API failover.
 - Pair-code requests use the shared Firebase server registry/jobs and select an
@@ -70,3 +58,23 @@ SESSION MOVE + CAPACITY BALANCING
 - Pair allocation uses each server's maxSessions and priority. Lower SERVER_PRIORITY
   values are filled first; set Hostless lower than larger fallback servers.
 - Set unique SERVER_ID values. All servers must share the same Firebase database.
+
+
+CURRENT ROUTING CONTROLS (MASTER DASHBOARD)
+-------------------------------------------
+- Lower Pair priority numbers are filled first. Recommended for the current
+  PASIYA fleet: Solare (11 GB RAM / 4 CPU) = priority 1; Instabox
+  (8 GB RAM / 4 CPU) = priority 2; Hostless servers = priority 50 or higher.
+- In Overview, each server has a session limit, Pair priority, and
+  "Accept new pairs / moves" control. These routing controls are stored in
+  Firebase and do not require an environment-variable change or redeploy.
+- To retire a Hostless server, first move its linked sessions to Solare or
+  Instabox. Then turn off "Accept new pairs / moves" for that Hostless server.
+  It will no longer receive new pairings or be selected as a move destination.
+- A manual dashboard move is pinned to its chosen destination. Other servers
+  will not silently take it back during a temporary heartbeat outage.
+- If the destination cannot restore a moved session while the source is still
+  online, the registry assignment is rolled back so the source can restore it.
+- The /api/pair endpoint accepts an optional "serverId" field to request a
+  specific online server. Omit serverId to use automatic priority/capacity
+  selection. The Pair Web frontend must send this field to expose the selector.
