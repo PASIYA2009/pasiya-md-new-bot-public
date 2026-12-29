@@ -9,13 +9,14 @@ h1{margin:0;font-size:38px;line-height:1.15;font-weight:800;text-shadow:0 0 18px
 #name{margin-top:10px;font:italic 700 30px Georgia,serif;word-break:break-word;color:#ffd1df;text-shadow:0 0 14px #ff2d75;animation:pop 1s 1s both}
 p{margin:10px 0 0;font-size:15px;animation:pop 1s 1.6s both}
 .hint{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:12px;opacity:.7;pointer-events:none}
-.by{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:1px;opacity:.6;pointer-events:none}
+.by{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:1px;color:#9e9e9e;pointer-events:none}
 @keyframes pop{from{opacity:0;transform:translateY(18px) scale(.8)}to{opacity:1;transform:none}}
 @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#snd{position:absolute;top:10px;right:10px;z-index:2;width:38px;height:38px;border:0;border-radius:50%;background:#ffffff2e;color:#fff;font-size:18px;cursor:pointer}
 </style></head><body>
-<div id="box"><canvas id="c"></canvas>
+<div id="box"><canvas id="c"></canvas><button id="snd" type="button" aria-label="Sound">🔊</button>
 <div class="txt"><h1>I LOVE YOU 💖</h1><div id="name"></div><p>මගේ හිතේ තියෙන්නේ ඔයා විතරයි 🌹</p></div>
-<div class="hint">👆 Tap karanna</div><div class="by">Powered by Pasidu Eshan</div></div>
+<div class="hint">👆 Tap karala sound ahanna 🔊</div><div class="by">Powered by Pasidu Eshan</div></div>
 <script>
 let who=window.PNAME;
 if(who===undefined){try{who=new URLSearchParams(location.search).get('name')||''}catch(e){who=''}}
@@ -41,4 +42,14 @@ heart(W/2+hx*k,H*.26+hy*k,7+3*Math.sin(t*4+i/6),cols[i%3],.95)}
 bits=bits.filter(b=>b.l>0);for(const b of bits){b.x+=b.dx;b.y+=b.dy;b.dy+=.06;b.l-=.014;heart(b.x,b.y,b.s,b.col,Math.max(0,b.l))}
 requestAnimationFrame(draw)})();
 setTimeout(()=>burst(W/2,H*.26),900);
+// sound: made with WebAudio (no files). Phones only allow it after a tap.
+let ac=null,out=null,seq=0,next=0,muted=false;
+const NOTES=[523,659,784,659,880,784,659,0,587,698,880,698,784,659,523,0],BASS=[131,110,147,98],STEP=.28;
+function tone(f,at,dur,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.02);g.gain.exponentialRampToValueAtTime(.0001,at+dur);o.connect(g);g.connect(out);o.start(at);o.stop(at+dur+.05)}
+function tick(){if(!ac||ac.state!=='running')return;if(next<ac.currentTime)next=ac.currentTime+.05;while(next<ac.currentTime+.4){const n=NOTES[seq%NOTES.length];if(n)tone(n,next,STEP*1.8,'triangle',.25);if(seq%4===0)tone(BASS[(seq/4)%BASS.length],next,STEP*3.8,'sine',.2);seq++;next+=STEP}}
+function startSound(){try{if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.gain.value=muted?0:1;out.connect(ac.destination);setInterval(tick,100)}if(ac.state!=='running')ac.resume().then(tick).catch(()=>{});tick()}catch(e){}}
+const snd=document.getElementById('snd');
+snd.addEventListener('pointerdown',e=>{e.stopPropagation();if(!ac){startSound();return}muted=!muted;out.gain.value=muted?0:1;snd.textContent=muted?'🔇':'🔊';startSound()});
+['pointerdown','pointerup','touchend','click'].forEach(ev=>box.addEventListener(ev,startSound));
+startSound();
 </script></body></html>
