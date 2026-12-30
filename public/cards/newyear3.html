@@ -10,12 +10,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #name{font:italic 700 28px Georgia,serif;color:#ffe27a;margin-top:8px;word-break:break-word}
 #wish{font-size:15px;line-height:1.7;margin-top:12px;opacity:0;transition:opacity 1s}
 
- .by{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.7px;color:#b9b5d4;opacity:.85;pointer-events:none}\n@keyframes flow{to{background-position:300% 0}}
+ .sound-toggle{position:absolute;z-index:5;right:12px;bottom:25px;width:38px;height:38px;border:1px solid rgba(255,226,122,.85);border-radius:50%;background:rgba(8,8,30,.82);color:#ffe27a;font-size:19px;display:grid;place-items:center;cursor:pointer}.sound-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}.by{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.7px;color:#b9b5d4;opacity:.85;pointer-events:none}
+#box.finished #big{animation-play-state:paused}
+#box.finished canvas{opacity:1}
+@keyframes flow{to{background-position:300% 0}}
 @keyframes zoom{from{transform:scale(2.4) rotate(-8deg);opacity:0}}
 </style></head><body>
 <div id="box"><canvas id="c"></canvas><div class="mid"><div id="big"></div><div id="name"></div>
 <div id="wish">සුබ අලුත් අවුරුද්දක් වේවා! ✨<br>Wishing you a joyful year!<br>Suba aluth awuruddak wewa! 💖</div></div>
-<div class="by">Powered by Pasidu Eshan</div></div>
+<button id="soundToggle" class="sound-toggle" type="button" aria-label="Mute audio" aria-pressed="true">🔊</button><div class="by">Powered by Pasidu Eshan</div></div>
 <script>
 const $=id=>document.getElementById(id),box=$('box'),c=$('c'),x=c.getContext('2d');
 let who=window.PNAME;if(who===undefined)who=new URLSearchParams(location.search).get('name')||'';
@@ -29,32 +32,91 @@ const flakes=Array.from({length:60},()=>({x:rnd(0,1),y:rnd(0,1),s:rnd(.0005,.002
 const STEPS=['3','2','1','HAPPY','NEW','YEAR','2027 🎉'];let step=-1,beats=0;
 function next(){if(step>=STEPS.length-1)return;const b=$('big');b.textContent=STEPS[++step];b.classList.remove('in');b.offsetWidth;b.classList.add('in');
 if(step===STEPS.length-1){$('name').textContent=String(who).slice(0,30);$('wish').style.opacity=1;for(let i=0;i<4;i++)boom(70)}}
-const song=new Audio(window.SND||'newyear3-lite.m4a');song.preload='auto';song.loop=true;song.playsInline=true;
-let ac,an,data,avg=0,last=0,heard=0,level=0;
-function listen(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an);an.connect(ac.destination)}catch(e){an=null}}
-function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
-let soundStarted=false;
-function startSound(){
-  if(soundStarted)return;
-  listen();
-  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
-  song.play().then(()=>{soundStarted=true}).catch(()=>{soundStarted=false});
+// Decode the supplied song and play it through the Web Audio API,
+ // like the working Newyear2 / Loveyou2 sound effects.
+const mediaBase=(window.SND||'newyear3-audio.m4a').replace(/newyear3-lite\\.m4a(?:\\?.*)?$/,'newyear3-audio.m4a');
+let ac=null,an=null,data=null,avg=0,last=0,heard=0,level=0;
+let audioBuffer=null,sourceNode=null,gainNode=null,loadingAudio=null,soundStarted=false;
+let muted=false;
+function setupAudio(){
+  if(!ac){
+    ac=new(window.AudioContext||window.webkitAudioContext)();
+    an=ac.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount);
+    gainNode=ac.createGain();gainNode.gain.value=muted?0:1;
+    an.connect(gainNode);gainNode.connect(ac.destination);
+  }
+  return ac;
 }
-// Try autoplay when the card opens. If the browser blocks it, the first
-// tap anywhere on the card starts the same song (no separate play button).
-song.play().then(()=>{soundStarted=true}).catch(()=>{});
-['pointerdown','touchstart','click','keydown'].forEach(ev=>{
-  document.addEventListener(ev,startSound,{once:true,passive:true});
+async function loadAudio(){
+  if(audioBuffer)return audioBuffer;
+  if(loadingAudio)return loadingAudio;
+  loadingAudio=(async()=>{
+    const ctx=setupAudio();
+    const urls=[mediaBase,mediaBase.replace(/\\.m4a(?=\\?|$)/,'.ogg'),mediaBase.replace(/\\.m4a(?=\\?|$)/,'.mp3')];
+    let lastError;
+    for(const url of urls){
+      try{
+        const response=await fetch(url,{cache:'force-cache'});
+        if(!response.ok)throw new Error('Audio HTTP '+response.status);
+        audioBuffer=await ctx.decodeAudioData(await response.arrayBuffer());
+        return audioBuffer;
+      }catch(err){lastError=err}
+    }
+    throw lastError||new Error('Audio could not load');
+  })();
+  try{return await loadingAudio}finally{loadingAudio=null}
+}
+async function startSound(){
+  try{
+    const ctx=setupAudio();
+    if(ctx.state==='suspended')await ctx.resume();
+    const buffer=await loadAudio();
+    if(sourceNode)return;
+    sourceNode=ctx.createBufferSource();sourceNode.buffer=buffer;sourceNode.loop=true;
+    sourceNode.connect(an);
+    box.classList.remove('finished');
+    sourceNode.start(0);soundStarted=true;
+  }catch(err){soundStarted=false;console.warn('NewYear3 Web Audio playback:',err)}
+}
+function stopSound(){
+  if(sourceNode){try{sourceNode.stop()}catch(e){};sourceNode.disconnect();sourceNode=null}
+  soundStarted=false;
+}
+const soundToggle=$('soundToggle');
+function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
+soundToggle.addEventListener('click',async(e)=>{
+  e.stopPropagation();
+  try{
+    const ctx=setupAudio();
+    if(ctx.state==='suspended')await ctx.resume();
+    if(muted){
+      muted=false;
+      gainNode.gain.setTargetAtTime(1,ctx.currentTime,.025);
+      soundToggle.textContent='🔊';
+      soundToggle.setAttribute('aria-label','Mute audio');
+      soundToggle.setAttribute('aria-pressed','true');
+      if(!soundStarted)await startSound();
+    }else{
+      muted=true;
+      gainNode.gain.setTargetAtTime(0,ctx.currentTime,.025);
+      soundToggle.textContent='🔊';
+      soundToggle.setAttribute('aria-label','Mute audio');
+      soundToggle.setAttribute('aria-pressed','true');
+    }
+  }catch(err){console.warn('Audio toggle:',err)}
 });
-box.addEventListener('pointerdown',e=>{const r=box.getBoundingClientRect();boom(40,e.clientX-r.left,e.clientY-r.top)});
+box.addEventListener('pointerdown',e=>{if(e.target===soundToggle)return;const r=box.getBoundingClientRect();boom(40,e.clientX-r.left,e.clientY-r.top)});
 next();
 (function draw(t=0){x.clearRect(0,0,W,H);let hit=false;
-if(an&&!song.paused){an.getByteFrequencyData(data);let e=0;for(let i=0;i<10;i++)e+=data[i];e/=10;if(e)heard=t;hit=e>avg*1.12&&e>60;avg=avg*.92+e*.08}
+if(an&&soundStarted){an.getByteFrequencyData(data);let e=0;for(let i=0;i<10;i++)e+=data[i];e/=10;if(e)heard=t;hit=e>avg*1.12&&e>60;avg=avg*.92+e*.08}
 /* real beats from the song; a 133 BPM timer when the sound cannot be read */
-if(hit&&t-last>320)beat(t);else if(t-last>(an&&!song.paused&&t-heard<1000?900:450))beat(t);
+if(hit&&t-last>320)beat(t);else if(t-last>(an&&soundStarted&&t-heard<1000?900:450))beat(t);
 level*=.9;box.style.setProperty('--b',level.toFixed(2));
-if(an&&!song.paused){const w=W/48;for(let i=0;i<48;i++){const h=data[i]/255*90;x.fillStyle='hsla('+i*7+',100%,65%,.55)';x.fillRect(i*w+1,H-h,w-2,h)}}
+if(an&&soundStarted){const w=W/48;for(let i=0;i<48;i++){const h=data[i]/255*90;x.fillStyle='hsla('+i*7+',100%,65%,.55)';x.fillRect(i*w+1,H-h,w-2,h)}}
 x.fillStyle='#fff';for(const f of flakes){f.y=(f.y+f.s)%1;x.globalAlpha=.6;x.fillRect(f.x*W,f.y*H,f.r,f.r)}
 parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.dx;p.y+=p.dy;p.dy+=.03;p.dx*=.98;p.dy*=.98;p.l-=.014;x.globalAlpha=Math.max(0,p.l);x.fillStyle='hsl('+p.h+',100%,65%)';x.beginPath();x.arc(p.x,p.y,2.3,0,6.3);x.fill()}
-x.globalAlpha=1;requestAnimationFrame(draw)})();
+x.globalAlpha=1;
+requestAnimationFrame(draw)})();
+// Attempt audio autoplay when the card opens. Browser/WebView autoplay policies may block it.
+startSound();
 </script></body></html>
