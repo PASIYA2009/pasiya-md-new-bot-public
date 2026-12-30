@@ -34,7 +34,7 @@ function next(){if(step>=STEPS.length-1)return;const b=$('big');b.textContent=ST
 if(step===STEPS.length-1){$('name').textContent=String(who).slice(0,30);$('wish').style.opacity=1;for(let i=0;i<4;i++)boom(70)}}
 // Decode the supplied song and play it through the Web Audio API,
  // like the working Newyear2 / Loveyou2 sound effects.
-const mediaBase='https://img.pixelvault.dev/playground/tmp_x0jy6gvwmrri.mp3';
+const mediaBase=window.SND||'newyear3-audio.m4a';
 let ac=null,an=null,data=null,avg=0,last=0,heard=0,level=0;
 let audioBuffer=null,sourceNode=null,gainNode=null,loadingAudio=null,soundStarted=false;
 let muted=false;
@@ -52,17 +52,12 @@ async function loadAudio(){
   if(loadingAudio)return loadingAudio;
   loadingAudio=(async()=>{
     const ctx=setupAudio();
-    const urls=[mediaBase,mediaBase.replace(/\\.m4a(?=\\?|$)/,'.ogg'),mediaBase.replace(/\\.m4a(?=\\?|$)/,'.mp3')];
-    let lastError;
-    for(const url of urls){
-      try{
-        const response=await fetch(url,{cache:'force-cache'});
-        if(!response.ok)throw new Error('Audio HTTP '+response.status);
-        audioBuffer=await ctx.decodeAudioData(await response.arrayBuffer());
-        return audioBuffer;
-      }catch(err){lastError=err}
-    }
-    throw lastError||new Error('Audio could not load');
+    // Inside WhatsApp the song is embedded as a data: URI (the card cannot download files).
+    let bytes;
+    if(mediaBase.startsWith('data:'))bytes=Uint8Array.from(atob(mediaBase.split(',')[1]),ch=>ch.charCodeAt(0)).buffer;
+    else{const response=await fetch(mediaBase);if(!response.ok)throw new Error('Audio HTTP '+response.status);bytes=await response.arrayBuffer()}
+    audioBuffer=await ctx.decodeAudioData(bytes);
+    return audioBuffer;
   })();
   try{return await loadingAudio}finally{loadingAudio=null}
 }
