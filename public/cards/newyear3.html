@@ -29,17 +29,16 @@ const flakes=Array.from({length:60},()=>({x:rnd(0,1),y:rnd(0,1),s:rnd(.0005,.002
 const STEPS=['3','2','1','HAPPY','NEW','YEAR','2027 🎉'];let step=-1,beats=0;
 function next(){if(step>=STEPS.length-1)return;const b=$('big');b.textContent=STEPS[++step];b.classList.remove('in');b.offsetWidth;b.classList.add('in');
 if(step===STEPS.length-1){$('name').textContent=String(who).slice(0,30);$('wish').style.opacity=1;for(let i=0;i<4;i++)boom(70)}}
-const song=new Audio(window.SND||'newyear3.m4a');song.loop=true;
+const song=new Audio(window.SND||'newyear3-lite.m4a');song.preload='auto';song.loop=true;song.playsInline=true;
 let ac,an,data,avg=0,last=0,heard=0,level=0;
 function listen(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an);an.connect(ac.destination)}catch(e){an=null}}
 function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
 let soundStarted=false;
 function startSound(){
   if(soundStarted)return;
-  soundStarted=true;
   listen();
   if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
-  song.play().catch(()=>{soundStarted=false});
+  song.play().then(()=>{soundStarted=true}).catch(()=>{soundStarted=false});
 }
 // Try autoplay when the card opens. If the browser blocks it, the first
 // tap anywhere on the card starts the same song (no separate play button).
