@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Happy New Year 2027</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:4px;background:#030616;color:#fff;font-family:system-ui,sans-serif}
+#box{--b:0;position:relative;max-width:520px;height:460px;margin:auto;overflow:hidden;border-radius:22px;background:radial-gradient(circle at 50% 110%,#6a1b7a,#1a1250 45%,#030616);user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;pointer-events:none;transform:scale(calc(1 + var(--b)*.07))}
+#big{font-size:64px;font-weight:900;line-height:1.1;background:linear-gradient(90deg,#ffd54f,#ff6ec7,#6ee7ff,#ffd54f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 3s linear infinite;filter:drop-shadow(0 0 calc(8px + var(--b)*24px) #ffb300)}
+#big.in{animation:zoom .5s,flow 3s linear infinite}
+#name{font:italic 700 28px Georgia,serif;color:#ffe27a;margin-top:8px;word-break:break-word}
+#wish{font-size:15px;line-height:1.7;margin-top:12px;opacity:0;transition:opacity 1s}
+#play{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;border:0;border-radius:22px;padding:10px 20px;background:#ffd54f;color:#231600;font-weight:700;font-size:14px}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes zoom{from{transform:scale(2.4) rotate(-8deg);opacity:0}}
+</style></head><body>
+<div id="box"><canvas id="c"></canvas><div class="mid"><div id="big"></div><div id="name"></div>
+<div id="wish">සුබ අලුත් අවුරුද්දක් වේවා! ✨<br>Wishing you a joyful year!<br>Suba aluth awuruddak wewa! 💖</div></div>
+<button id="play" type="button">🎵 Sinduwa play karanna</button></div>
+<script>
+const $=id=>document.getElementById(id),box=$('box'),c=$('c'),x=c.getContext('2d'),btn=$('play');
+let who=window.PNAME;if(who===undefined)who=new URLSearchParams(location.search).get('name')||'';
+let W,H;function size(){const r=devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0)}addEventListener('resize',size);size();
+const rnd=(a,b)=>a+Math.random()*(b-a);let parts=[];
+function boom(n=50,px=rnd(30,W-30),py=rnd(30,H*.6)){const h=rnd(0,360),heart=Math.random()<.25;
+for(let i=0;i<n;i++){const a=i/n*6.283,v=rnd(2.2,3);
+const dx=heart?16*Math.sin(a)**3/6:Math.cos(a)*v,dy=heart?-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/6:Math.sin(a)*v;
+parts.push({x:px,y:py,dx,dy,l:1,h:h+rnd(-20,20)})}}
+const flakes=Array.from({length:60},()=>({x:rnd(0,1),y:rnd(0,1),s:rnd(.0005,.002),r:rnd(.6,2)}));
+const STEPS=['3','2','1','HAPPY','NEW','YEAR','2027 🎉'];let step=-1,beats=0;
+function next(){if(step>=STEPS.length-1)return;const b=$('big');b.textContent=STEPS[++step];b.classList.remove('in');b.offsetWidth;b.classList.add('in');
+if(step===STEPS.length-1){$('name').textContent=String(who).slice(0,30);$('wish').style.opacity=1;for(let i=0;i<4;i++)boom(70)}}
+const song=new Audio(window.SND||'newyear3.m4a');song.loop=true;
+let ac,an,data,avg=0,last=0,heard=0,level=0;
+function listen(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an);an.connect(ac.destination)}catch(e){an=null}}
+function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
+btn.onclick=()=>{if(!song.paused){song.pause();btn.textContent='🎵 Sinduwa play karanna';return}
+step=-1;beats=0;$('name').textContent='';$('wish').style.opacity=0;next();song.currentTime=0;listen();
+song.play().then(()=>btn.textContent='⏸ Pause').catch(()=>btn.textContent='🔇 Yata audio eka play karanna')};
+box.addEventListener('pointerdown',e=>{const r=box.getBoundingClientRect();boom(40,e.clientX-r.left,e.clientY-r.top)});
+next();
+(function draw(t=0){x.clearRect(0,0,W,H);let hit=false;
+if(an&&!song.paused){an.getByteFrequencyData(data);let e=0;for(let i=0;i<10;i++)e+=data[i];e/=10;if(e)heard=t;hit=e>avg*1.12&&e>60;avg=avg*.92+e*.08}
+/* real beats from the song; a 133 BPM timer when the sound cannot be read */
+if(hit&&t-last>320)beat(t);else if(t-last>(an&&!song.paused&&t-heard<1000?900:450))beat(t);
+level*=.9;box.style.setProperty('--b',level.toFixed(2));
+if(an&&!song.paused){const w=W/48;for(let i=0;i<48;i++){const h=data[i]/255*90;x.fillStyle='hsla('+i*7+',100%,65%,.55)';x.fillRect(i*w+1,H-h,w-2,h)}}
+x.fillStyle='#fff';for(const f of flakes){f.y=(f.y+f.s)%1;x.globalAlpha=.6;x.fillRect(f.x*W,f.y*H,f.r,f.r)}
+parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.dx;p.y+=p.dy;p.dy+=.03;p.dx*=.98;p.dy*=.98;p.l-=.014;x.globalAlpha=Math.max(0,p.l);x.fillStyle='hsl('+p.h+',100%,65%)';x.beginPath();x.arc(p.x,p.y,2.3,0,6.3);x.fill()}
+x.globalAlpha=1;requestAnimationFrame(draw)})();
+</script></body></html>
