@@ -10,7 +10,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #name{font:italic 700 28px Georgia,serif;color:#ffe27a;margin-top:8px;word-break:break-word}
 #wish{font-size:15px;line-height:1.7;margin-top:12px;opacity:0;transition:opacity 1s}
 
- .sound-toggle{position:absolute;z-index:5;right:12px;top:12px;width:38px;height:38px;border:1px solid rgba(255,226,122,.85);border-radius:50%;background:rgba(8,8,30,.82);color:#ffe27a;font-size:19px;display:grid;place-items:center;cursor:pointer}.sound-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}.by{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 14px;border:1px solid #ffe27a;border-radius:20px;background:rgba(0,0,0,.75);font-size:14px;font-weight:700;letter-spacing:.5px;color:#ffe27a;text-shadow:0 0 8px #ffb300;pointer-events:none}
+ .sound-toggle{position:absolute;z-index:5;right:12px;top:12px;width:38px;height:38px;border:1px solid rgba(255,226,122,.85);border-radius:50%;background:rgba(8,8,30,.82);color:#ffe27a;font-size:19px;display:grid;place-items:center;cursor:pointer}.sound-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}.by{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 10px;border:1px solid #ffe27a;border-radius:20px;background:rgba(0,0,0,.75);font-size:11px;font-weight:700;letter-spacing:.5px;color:#ffe27a;text-shadow:0 0 8px #ffb300;pointer-events:none}
 #box.finished #big{animation-play-state:paused}
 #box.finished canvas{opacity:1}
 @keyframes flow{to{background-position:300% 0}}
@@ -104,7 +104,7 @@ if(el>=0){const pos=el%len;let i=-1;while(i+1<BEATS.length&&BEATS[i+1]<=pos)i++;
 const key=Math.floor(el/len)*BEATS.length+i;if(i>=0&&key!==beatKey){beatKey=key;beat(t)}}}
 else if(t-last>600)beat(t);
 level*=.88;box.style.setProperty('--b',level.toFixed(2));
-if(an&&soundStarted){const w=W/48;for(let i=0;i<48;i++){const h=data[i]/255*90;x.fillStyle='hsla('+i*7+',100%,65%,.55)';x.fillRect(i*w+1,H-h,w-2,h)}}
+if(an&&soundStarted){const w=W/48;for(let i=0;i<48;i++){const h=data[i]/255*30;x.fillStyle='hsla('+i*7+',100%,65%,.55)';x.fillRect(i*w+1,H-h,w-2,h)}}
 x.fillStyle='#fff';for(const f of flakes){f.y=(f.y+f.s)%1;x.globalAlpha=.6;x.fillRect(f.x*W,f.y*H,f.r,f.r)}
 parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.dx;p.y+=p.dy;p.dy+=.03;p.dx*=.98;p.dy*=.98;p.l-=.014;x.globalAlpha=Math.max(0,p.l);x.fillStyle='hsl('+p.h+',100%,65%)';x.beginPath();x.arc(p.x,p.y,2.3,0,6.3);x.fill()}
 x.globalAlpha=1;
