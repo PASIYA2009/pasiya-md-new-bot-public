@@ -84,25 +84,18 @@ function stopSound(){
 }
 const soundToggle=$('soundToggle');
 function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
-soundToggle.addEventListener('click',async(e)=>{
+soundToggle.addEventListener('pointerdown',async(e)=>{
+  e.preventDefault();
   e.stopPropagation();
   try{
     const ctx=setupAudio();
     if(ctx.state==='suspended')await ctx.resume();
-    if(muted){
-      muted=false;
-      gainNode.gain.setTargetAtTime(1,ctx.currentTime,.025);
-      soundToggle.textContent='🔊';
-      soundToggle.setAttribute('aria-label','Mute audio');
-      soundToggle.setAttribute('aria-pressed','true');
-      if(!soundStarted)await startSound();
-    }else{
-      muted=true;
-      gainNode.gain.setTargetAtTime(0,ctx.currentTime,.025);
-      soundToggle.textContent='🔊';
-      soundToggle.setAttribute('aria-label','Mute audio');
-      soundToggle.setAttribute('aria-pressed','true');
-    }
+    muted=!muted;
+    gainNode.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.025);
+    soundToggle.textContent=muted?'🔇':'🔊';
+    soundToggle.setAttribute('aria-label',muted?'Unmute audio':'Mute audio');
+    soundToggle.setAttribute('aria-pressed',muted?'false':'true');
+    if(!muted&&!soundStarted)await startSound();
   }catch(err){console.warn('Audio toggle:',err)}
 });
 box.addEventListener('pointerdown',e=>{if(e.target===soundToggle)return;const r=box.getBoundingClientRect();boom(40,e.clientX-r.left,e.clientY-r.top)});
@@ -117,6 +110,13 @@ x.fillStyle='#fff';for(const f of flakes){f.y=(f.y+f.s)%1;x.globalAlpha=.6;x.fil
 parts=parts.filter(p=>p.l>0);for(const p of parts){p.x+=p.dx;p.y+=p.dy;p.dy+=.03;p.dx*=.98;p.dy*=.98;p.l-=.014;x.globalAlpha=Math.max(0,p.l);x.fillStyle='hsl('+p.h+',100%,65%)';x.beginPath();x.arc(p.x,p.y,2.3,0,6.3);x.fill()}
 x.globalAlpha=1;
 requestAnimationFrame(draw)})();
-// Attempt audio autoplay when the card opens. Browser/WebView autoplay policies may block it.
+// Same start/unlock pattern as working Newyear2: attempt on open and
+// retry on card interactions if WhatsApp/WebView blocks the first autoplay.
+['pointerdown','pointerup','touchend','click'].forEach(ev=>{
+  box.addEventListener(ev,e=>{
+    if(e.target===soundToggle||muted)return;
+    startSound();
+  });
+});
 startSound();
 </script></body></html>
