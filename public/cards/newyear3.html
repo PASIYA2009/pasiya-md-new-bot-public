@@ -9,15 +9,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #big.in{animation:zoom .5s,flow 3s linear infinite}
 #name{font:italic 700 28px Georgia,serif;color:#ffe27a;margin-top:8px;word-break:break-word}
 #wish{font-size:15px;line-height:1.7;margin-top:12px;opacity:0;transition:opacity 1s}
-#play{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;border:0;border-radius:22px;padding:10px 20px;background:#ffd54f;color:#231600;font-weight:700;font-size:14px}
-@keyframes flow{to{background-position:300% 0}}
+
+ .by{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.7px;color:#b9b5d4;opacity:.85;pointer-events:none}\n@keyframes flow{to{background-position:300% 0}}
 @keyframes zoom{from{transform:scale(2.4) rotate(-8deg);opacity:0}}
 </style></head><body>
 <div id="box"><canvas id="c"></canvas><div class="mid"><div id="big"></div><div id="name"></div>
 <div id="wish">සුබ අලුත් අවුරුද්දක් වේවා! ✨<br>Wishing you a joyful year!<br>Suba aluth awuruddak wewa! 💖</div></div>
-<button id="play" type="button">🎵 Sinduwa play karanna</button></div>
+<div class="by">Powered by Pasidu Eshan</div></div>
 <script>
-const $=id=>document.getElementById(id),box=$('box'),c=$('c'),x=c.getContext('2d'),btn=$('play');
+const $=id=>document.getElementById(id),box=$('box'),c=$('c'),x=c.getContext('2d');
 let who=window.PNAME;if(who===undefined)who=new URLSearchParams(location.search).get('name')||'';
 let W,H;function size(){const r=devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0)}addEventListener('resize',size);size();
 const rnd=(a,b)=>a+Math.random()*(b-a);let parts=[];
@@ -33,9 +33,20 @@ const song=new Audio(window.SND||'newyear3.m4a');song.loop=true;
 let ac,an,data,avg=0,last=0,heard=0,level=0;
 function listen(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;data=new Uint8Array(an.frequencyBinCount);ac.createMediaElementSource(song).connect(an);an.connect(ac.destination)}catch(e){an=null}}
 function beat(t){last=t;level=1;beats++;boom(beats%4?36:60);if(beats%2===0)next()}
-btn.onclick=()=>{if(!song.paused){song.pause();btn.textContent='🎵 Sinduwa play karanna';return}
-step=-1;beats=0;$('name').textContent='';$('wish').style.opacity=0;next();song.currentTime=0;listen();
-song.play().then(()=>btn.textContent='⏸ Pause').catch(()=>btn.textContent='🔇 Yata audio eka play karanna')};
+let soundStarted=false;
+function startSound(){
+  if(soundStarted)return;
+  soundStarted=true;
+  listen();
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
+  song.play().catch(()=>{soundStarted=false});
+}
+// Try autoplay when the card opens. If the browser blocks it, the first
+// tap anywhere on the card starts the same song (no separate play button).
+song.play().then(()=>{soundStarted=true}).catch(()=>{});
+['pointerdown','touchstart','click','keydown'].forEach(ev=>{
+  document.addEventListener(ev,startSound,{once:true,passive:true});
+});
 box.addEventListener('pointerdown',e=>{const r=box.getBoundingClientRect();boom(40,e.clientX-r.left,e.clientY-r.top)});
 next();
 (function draw(t=0){x.clearRect(0,0,W,H);let hit=false;
